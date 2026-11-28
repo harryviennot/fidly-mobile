@@ -29,10 +29,12 @@ import { LanguagePicker } from "@/components/LanguagePicker";
 import { LocationPicker } from "@/components/LocationPicker";
 import { ProximitySheet } from "@/components/ProximitySheet";
 import { JoinBusinessSheet } from "@/components/join/JoinBusinessSheet";
+import { BillingPausedScreen } from "@/components/billing/BillingPausedScreen";
 import { getLocationQR } from "@/api/locations";
 import { maybeRequestReviewOnLobby } from "@/lib/app-rating";
 import { hasSeenOnboarding } from "@/lib/onboarding-store";
 import { shouldAutoShowOnboarding, type ProgramType } from "@/lib/scanner-onboarding";
+import { shouldShowBillingPaused } from "@/lib/billing-paused";
 
 // Whether we've shown the location explainer this app session. Deliberately
 // in-memory (not persisted): if the user dismisses with "Not now" we don't nag
@@ -70,8 +72,11 @@ export default function LobbyScreen() {
 
   const hasMultipleBusinesses = memberships.length > 1;
   const isPaused = currentMembership?.is_paused ?? false;
-  const showLocationPicker = requiresLocation && scannableLocations.length > 1;
-  const showLocationLabel = requiresLocation && scannableLocations.length === 1 && !!selectedLocation;
+  // Trial ended without a card: the whole lobby gives way to the blocked screen.
+  const billingPaused = shouldShowBillingPaused(currentBusiness);
+  const showLocationPicker = !billingPaused && requiresLocation && scannableLocations.length > 1;
+  const showLocationLabel =
+    !billingPaused && requiresLocation && scannableLocations.length === 1 && !!selectedLocation;
 
   // When a location is selected (Pro multi-location), show that location's
   // enrollment QR instead of the business-wide one — never the "main" QR. With
@@ -89,7 +94,7 @@ export default function LobbyScreen() {
   // points keypad and guessing wrong is worse than showing it a visit later.
   const programType = (design?.card_type as ProgramType | undefined) ?? null;
   useEffect(() => {
-    if (!currentBusiness?.id || !programType) return;
+    if (!currentBusiness?.id || !programType || billingPaused) return;
     let active = true;
 
     (async () => {
@@ -103,7 +108,7 @@ export default function LobbyScreen() {
     return () => {
       active = false;
     };
-  }, [currentBusiness?.id, programType, router]);
+  }, [currentBusiness?.id, programType, billingPaused, router]);
 
   // Ask for an app rating once the employee is back on the lobby, calm and done
   // scanning — never mid-flow. No-op unless a scan armed it (and only once ever).
@@ -242,6 +247,10 @@ export default function LobbyScreen() {
           fontSize: 14,
           color: theme.primaryText,
         },
+        pausedContent: {
+          flex: 1,
+          backgroundColor: theme.background,
+        },
         content: {
           flex: 1,
           justifyContent: "center",
@@ -379,96 +388,102 @@ export default function LobbyScreen() {
       )}
 
       {/* Main Content */}
-      <View style={dynamicStyles.content}>
-        {/* Signup QR Code */}
-        <View style={dynamicStyles.qrSection}>
-          <View style={dynamicStyles.qrContainer}>
-            {activeQRLoading ? (
-              <QRCodeSkeleton />
-            ) : activeQRSource ? (
-              <Image
-                source={activeQRSource}
-                style={dynamicStyles.qrCode}
-                contentFit="contain"
-              />
-            ) : (
-              <View style={dynamicStyles.qrPlaceholder}>
-                <Text style={{ color: theme.textSecondary }}>
-                  {t("qrUnavailable")}
-                </Text>
-              </View>
-            )}
-          </View>
-          <Text style={dynamicStyles.qrLabel}>
-            {t("qrLabel")}
-          </Text>
-
-          {/* The tour is one-shot per shop, so keep a way back to it. */}
-          <TouchableOpacity
-            style={styles.replayButton}
-            onPress={() => router.push("/onboarding")}
-            hitSlop={8}
-          >
-            <Text style={[styles.replayText, { color: theme.textSecondary }]}>
-              {tOnboarding("replay")}
-            </Text>
-          </TouchableOpacity>
+      {billingPaused ? (
+        <View style={dynamicStyles.pausedContent}>
+          <BillingPausedScreen />
         </View>
-
-        <View style={dynamicStyles.divider} />
-
-        {/* Paused Banner */}
-        {isPaused && (
-          <View style={styles.pausedBanner}>
-            <PauseCircleIcon size={22} color="#D97706" weight="fill" />
-            <View style={styles.pausedTextContainer}>
-              <Text style={styles.pausedTitle}>{t("paused.banner")}</Text>
-              <Text style={styles.pausedDescription}>{t("paused.description")}</Text>
+      ) : (
+        <View style={dynamicStyles.content}>
+          {/* Signup QR Code */}
+          <View style={dynamicStyles.qrSection}>
+            <View style={dynamicStyles.qrContainer}>
+              {activeQRLoading ? (
+                <QRCodeSkeleton />
+              ) : activeQRSource ? (
+                <Image
+                  source={activeQRSource}
+                  style={dynamicStyles.qrCode}
+                  contentFit="contain"
+                />
+              ) : (
+                <View style={dynamicStyles.qrPlaceholder}>
+                  <Text style={{ color: theme.textSecondary }}>
+                    {t("qrUnavailable")}
+                  </Text>
+                </View>
+              )}
             </View>
-          </View>
-        )}
-
-        {/* Stranded scanner: assigned to no location on a multi-location
-            business. Cannot scan until the owner assigns one. */}
-        {isStranded ? (
-          <View style={styles.strandedCard}>
-            <WarningCircleIcon size={28} color="#D97706" weight="fill" />
-            <Text style={styles.strandedTitle}>{tLocation("noneAssigned.title")}</Text>
-            <Text style={styles.strandedBody}>
-              {/* Name the person when the server knows who they are: at a
-                  multi-site shop "ask the business owner" leaves a new hire
-                  guessing which of the people around them that is. */}
-              {managerName
-                ? tLocation("noneAssigned.bodyNamed", { manager: managerName })
-                : tLocation("noneAssigned.body")}
+            <Text style={dynamicStyles.qrLabel}>
+              {t("qrLabel")}
             </Text>
-          </View>
-        ) : (
-          /* Scan Button */
-          <TouchableOpacity
-            style={[dynamicStyles.scanButton, isPaused && styles.scanButtonDisabled]}
-            onPress={isPaused ? undefined : handleStartScanning}
-            activeOpacity={isPaused ? 1 : 0.8}
-          >
-            <CameraIcon size={24} color={isPaused ? "#999" : theme.primaryText} weight="bold" />
-            <Text style={[dynamicStyles.scanButtonText, isPaused && styles.scanButtonTextDisabled]}>
-              {t("startScanning")}
-            </Text>
-          </TouchableOpacity>
-        )}
 
-        {/* Switch business hint when paused */}
-        {isPaused && hasMultipleBusinesses && (
-          <TouchableOpacity style={styles.switchHint} onPress={handleSwitchBusiness}>
-            <Text style={styles.switchHintText}>{t("paused.switchBusiness")}</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+            {/* The tour is one-shot per shop, so keep a way back to it. */}
+            <TouchableOpacity
+              style={styles.replayButton}
+              onPress={() => router.push("/onboarding")}
+              hitSlop={8}
+            >
+              <Text style={[styles.replayText, { color: theme.textSecondary }]}>
+                {tOnboarding("replay")}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={dynamicStyles.divider} />
+
+          {/* Paused Banner */}
+          {isPaused && (
+            <View style={styles.pausedBanner}>
+              <PauseCircleIcon size={22} color="#D97706" weight="fill" />
+              <View style={styles.pausedTextContainer}>
+                <Text style={styles.pausedTitle}>{t("paused.banner")}</Text>
+                <Text style={styles.pausedDescription}>{t("paused.description")}</Text>
+              </View>
+            </View>
+          )}
+
+          {/* Stranded scanner: assigned to no location on a multi-location
+              business. Cannot scan until the owner assigns one. */}
+          {isStranded ? (
+            <View style={styles.strandedCard}>
+              <WarningCircleIcon size={28} color="#D97706" weight="fill" />
+              <Text style={styles.strandedTitle}>{tLocation("noneAssigned.title")}</Text>
+              <Text style={styles.strandedBody}>
+                {/* Name the person when the server knows who they are: at a
+                    multi-site shop "ask the business owner" leaves a new hire
+                    guessing which of the people around them that is. */}
+                {managerName
+                  ? tLocation("noneAssigned.bodyNamed", { manager: managerName })
+                  : tLocation("noneAssigned.body")}
+              </Text>
+            </View>
+          ) : (
+            /* Scan Button */
+            <TouchableOpacity
+              style={[dynamicStyles.scanButton, isPaused && styles.scanButtonDisabled]}
+              onPress={isPaused ? undefined : handleStartScanning}
+              activeOpacity={isPaused ? 1 : 0.8}
+            >
+              <CameraIcon size={24} color={isPaused ? "#999" : theme.primaryText} weight="bold" />
+              <Text style={[dynamicStyles.scanButtonText, isPaused && styles.scanButtonTextDisabled]}>
+                {t("startScanning")}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Switch business hint when paused */}
+          {isPaused && hasMultipleBusinesses && (
+            <TouchableOpacity style={styles.switchHint} onPress={handleSwitchBusiness}>
+              <Text style={styles.switchHintText}>{t("paused.switchBusiness")}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* GPS proximity nudge: you seem to be at another location you can
           access. Suggestion only — "keep" leaves the selection untouched. */}
       <ProximitySheet
-        suggestion={isPaused ? null : proximitySuggestion}
+        suggestion={isPaused || billingPaused ? null : proximitySuggestion}
         currentName={selectedLocation?.name ?? ""}
         onSwitch={() =>
           proximitySuggestion && selectLocation(proximitySuggestion.location.id)

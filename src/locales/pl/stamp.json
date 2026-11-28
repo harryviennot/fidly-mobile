@@ -49,6 +49,7 @@
     "goHome": "Ekran główny",
     "programNowPoints": "Ten program działa teraz na punktach. Zeskanuj kartę ponownie, żeby wpisać kwotę.",
     "billingRequired": "Subskrypcja tej firmy jest wstrzymana. Właściciel musi zaktualizować metodę płatności, zanim znów zaczniesz skanować.",
+    "billingRequiredManager": "Subskrypcja tej firmy jest wstrzymana. Zaktualizuj metodę płatności w panelu Stampeo w przeglądarce, aby dalej skanować.",
     "accessDenied": "Nie masz dostępu do tej firmy. Poproś właściciela o sprawdzenie zaproszenia.",
     "rewardUnavailable": "Ta nagroda nie jest już dostępna. Mogła wygasnąć albo zostać już wykorzystana.",
     "notEligible": "Ten klient nie ma jeszcze nagrody do odebrania.",

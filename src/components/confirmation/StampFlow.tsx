@@ -33,6 +33,7 @@ import { useLockedDim } from "@/hooks/use-locked-dim";
 import { MUTATION_TIMEOUT_MS } from "@/api/client";
 import { markScanCompleted } from "@/lib/app-rating";
 import { useLocation } from "@/contexts/location-context";
+import { useBillingGate } from "@/hooks/use-billing-gate";
 import { useTheme } from "@/contexts/theme-context";
 import { clampStampQuantity, maxStampQuantity } from "@/utils/stamps";
 import { stampScreenState } from "@/utils/stampScreen";
@@ -79,6 +80,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   const { t: tLocation } = useTranslation("location");
   const levelUps = useLevelUpSuccess(businessId, enrollmentId);
   const { selectedLocation } = useLocation();
+  const billingGate = useBillingGate();
   const { theme, design, refreshTheme } = useTheme();
 
   const [stamping, setStamping] = useState(false);
@@ -432,7 +434,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       } else if (code === "CHECKOUT_REQUIRED") {
         setError(t("errors.checkoutRequired"));
       } else if (code === "BILLING_REQUIRED") {
-        setError(t("errors.billingRequired"));
+        setError(t(billingGate.errorKey as never));
+        billingGate.noteBillingRequired();
       } else if (code === "ACCESS_DENIED") {
         setError(t("errors.accessDenied"));
       } else if (code === "LOCATION_NOT_PERMITTED") {
@@ -588,7 +591,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
     } else if ((err as any)?.code === "CHECKOUT_REQUIRED") {
       setError(t("errors.checkoutRequired"));
     } else if ((err as any)?.code === "BILLING_REQUIRED") {
-      setError(t("errors.billingRequired"));
+      setError(t(billingGate.errorKey as never));
+      billingGate.noteBillingRequired();
     } else if ((err as any)?.code === "ACCESS_DENIED") {
       setError(t("errors.accessDenied"));
     } else {

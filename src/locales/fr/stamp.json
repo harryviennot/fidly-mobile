@@ -49,6 +49,7 @@
     "goHome": "Retour à l'accueil",
     "programNowPoints": "Ce programme est passé aux points. Scannez à nouveau la carte pour saisir le montant.",
     "billingRequired": "L'abonnement de ce commerce est en pause. Le responsable doit mettre à jour le moyen de paiement avant que vous puissiez scanner.",
+    "billingRequiredManager": "L'abonnement de ce commerce est en pause. Mettez à jour le moyen de paiement dans votre tableau de bord Stampeo, sur le web, pour continuer à scanner.",
     "accessDenied": "Vous n'avez pas accès à ce commerce. Demandez au responsable de vérifier votre invitation.",
     "rewardUnavailable": "Cette récompense n'est plus disponible. Elle a peut-être expiré ou déjà été utilisée.",
     "notEligible": "Ce client n'a pas encore de récompense à utiliser.",

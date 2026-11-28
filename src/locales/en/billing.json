@@ -1,0 +1,15 @@
+{
+  "paused": {
+    "manager": {
+      "title": "Your free trial has ended",
+      "body": "To keep stamping, choose a plan in your Stampeo dashboard on the web."
+    },
+    "scanner": {
+      "title": "Stamping is paused",
+      "body": "{{business}} can't add stamps right now. Ask the owner to reactivate the account."
+    },
+    "checkAgain": "Check again",
+    "checking": "Checking…",
+    "switchBusiness": "Switch business"
+  }
+}

@@ -18,6 +18,8 @@ import { useTheme } from "@/contexts/theme-context";
 import { useLocation } from "@/contexts/location-context";
 import { withOpacity } from "@/utils/colors";
 import { BusinessChip } from "@/components/BusinessChip";
+import { BillingPausedScreen } from "@/components/billing/BillingPausedScreen";
+import { shouldShowBillingPaused } from "@/lib/billing-paused";
 
 
 export default function ScanScreen() {
@@ -103,6 +105,11 @@ export default function ScanScreen() {
       }),
     [theme]
   );
+
+  // Trial ended without a card: no camera, and no camera permission prompt.
+  if (shouldShowBillingPaused(currentBusiness)) {
+    return <BillingPausedScreen />;
+  }
 
   if (!permission) {
     return (
