@@ -19,7 +19,7 @@ import { useLocation } from "@/contexts/location-context";
 import { withOpacity } from "@/utils/colors";
 import { BusinessChip } from "@/components/BusinessChip";
 import { BillingPausedScreen } from "@/components/billing/BillingPausedScreen";
-import { shouldShowBillingPaused } from "@/lib/billing-paused";
+import { shouldShowBillingPaused } from "@/lib/billing/paused";
 
 
 export default function ScanScreen() {

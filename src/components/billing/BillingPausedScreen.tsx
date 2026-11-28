@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { PauseCircle } from "phosphor-react-native";
 import { useBusiness } from "@/contexts/business-context";
-import { billingPausedAudience } from "@/lib/billing-paused";
+import { billingPausedAudience } from "@/lib/billing/paused";
 import { StatusScreen } from "@/components/confirmation/StatusScreen";
 
 /**

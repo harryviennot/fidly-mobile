@@ -11,7 +11,7 @@ import { CustomerCardSkeleton } from "@/components/skeleton";
 import { ConfirmationScaffold } from "@/components/confirmation/ConfirmationScaffold";
 import { StatusScreen } from "@/components/confirmation/StatusScreen";
 import { BillingPausedScreen } from "@/components/billing/BillingPausedScreen";
-import { shouldShowBillingPaused } from "@/lib/billing-paused";
+import { shouldShowBillingPaused } from "@/lib/billing/paused";
 import { StampFlow } from "@/components/confirmation/StampFlow";
 import { PointsFlow } from "@/components/confirmation/PointsFlow";
 import { ScanLockProvider, useScanLock } from "@/contexts/scan-lock-context";

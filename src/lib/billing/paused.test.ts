@@ -2,7 +2,7 @@
  * The "stamping is paused" state for a business whose free trial ended without
  * a card, and the per-scan wording for every other billing refusal.
  *
- * The decision is pure and lives in `billing-paused.ts`. The screens that act
+ * The decision is pure and lives in `paused.ts`. The screens that act
  * on it are components this app has no runner for, so the rules about WHERE
  * the blocked screen appears (lobby, before the camera, the stamp route) and
  * that it never offers a way to pay are pinned by reading the source, the way
@@ -16,9 +16,9 @@ import {
   billingPausedAudience,
   billingRequiredErrorKey,
   shouldShowBillingPaused,
-} from "./billing-paused";
+} from "./paused";
 
-const SRC = join(import.meta.dir, "..");
+const SRC = join(import.meta.dir, "../..");
 const LOCALES = ["en", "fr", "es", "pl"] as const;
 
 function read(path: string): string {

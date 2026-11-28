@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useBusiness } from "@/contexts/business-context";
-import { billingRequiredErrorKey } from "@/lib/billing-paused";
+import { billingRequiredErrorKey } from "@/lib/billing/paused";
 
 /**
  * What a scan screen needs when the backend answers BILLING_REQUIRED.
