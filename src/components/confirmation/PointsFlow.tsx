@@ -32,6 +32,7 @@ import { useLockedDim } from "@/hooks/use-locked-dim";
 import { MUTATION_TIMEOUT_MS } from "@/api/client";
 import { markScanCompleted } from "@/lib/app-rating";
 import { useLocation } from "@/contexts/location-context";
+import { useBillingGate } from "@/hooks/use-billing-gate";
 import { useTheme } from "@/contexts/theme-context";
 import type { BankedReward, Customer, ProgramReward, StampResponse } from "@/types/api";
 import {
@@ -100,6 +101,7 @@ export function PointsFlow({
   const { t: tLocation } = useTranslation("location");
   const levelUps = useLevelUpSuccess(businessId, enrollmentId);
   const { selectedLocation } = useLocation();
+  const billingGate = useBillingGate();
   const { theme } = useTheme();
 
   const [amount, setAmount] = useState("");
@@ -273,7 +275,8 @@ export function PointsFlow({
     } else if (code === "CHECKOUT_REQUIRED") {
       setError(tStamp("errors.checkoutRequired"));
     } else if (code === "BILLING_REQUIRED") {
-      setError(tStamp("errors.billingRequired"));
+      setError(tStamp(billingGate.errorKey as never));
+      billingGate.noteBillingRequired();
     } else if (code === "ACCESS_DENIED") {
       setError(tStamp("errors.accessDenied"));
     } else if (code === "AMOUNT_REQUIRED") {

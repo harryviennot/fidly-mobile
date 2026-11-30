@@ -21,6 +21,7 @@ import enLocation from './en/location.json';
 import enPoints from './en/points.json';
 import enUpdate from './en/update.json';
 import enWelcome from './en/welcome.json';
+import enBilling from './en/billing.json';
 
 // French translations
 import frCommon from './fr/common.json';
@@ -35,6 +36,7 @@ import frLocation from './fr/location.json';
 import frPoints from './fr/points.json';
 import frUpdate from './fr/update.json';
 import frWelcome from './fr/welcome.json';
+import frBilling from './fr/billing.json';
 
 // Spanish translations
 import esCommon from './es/common.json';
@@ -49,6 +51,7 @@ import esLocation from './es/location.json';
 import esPoints from './es/points.json';
 import esUpdate from './es/update.json';
 import esWelcome from './es/welcome.json';
+import esBilling from './es/billing.json';
 
 // Polish translations
 import plCommon from './pl/common.json';
@@ -63,6 +66,7 @@ import plLocation from './pl/location.json';
 import plPoints from './pl/points.json';
 import plUpdate from './pl/update.json';
 import plWelcome from './pl/welcome.json';
+import plBilling from './pl/billing.json';
 
 const resources = {
   en: {
@@ -78,6 +82,7 @@ const resources = {
     points: enPoints,
     update: enUpdate,
     welcome: enWelcome,
+    billing: enBilling,
   },
   fr: {
     common: frCommon,
@@ -92,6 +97,7 @@ const resources = {
     points: frPoints,
     update: frUpdate,
     welcome: frWelcome,
+    billing: frBilling,
   },
   es: {
     common: esCommon,
@@ -106,6 +112,7 @@ const resources = {
     points: esPoints,
     update: esUpdate,
     welcome: esWelcome,
+    billing: esBilling,
   },
   pl: {
     common: plCommon,
@@ -120,6 +127,7 @@ const resources = {
     points: plPoints,
     update: plUpdate,
     welcome: plWelcome,
+    billing: plBilling,
   },
 };
 
@@ -148,7 +156,7 @@ i18n.use(initReactI18next).init({
   lng: initialLocale,
   fallbackLng: 'en',
   defaultNS: 'common',
-  ns: ['common', 'login', 'businesses', 'lobby', 'scanner', 'stamp', 'location', 'points', 'update', 'join', 'onboarding', 'welcome'],
+  ns: ['common', 'login', 'businesses', 'lobby', 'scanner', 'stamp', 'location', 'points', 'update', 'join', 'onboarding', 'welcome', 'billing'],
   interpolation: {
     escapeValue: false, // React already escapes
   },

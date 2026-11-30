@@ -230,6 +230,17 @@ export interface Business {
   logo_chip?: BusinessLogoChip | null;
   subscription_tier: string;
   settings: Record<string, unknown>;
+  // Billing fields the backend already sends inside `membership.business`.
+  billing_status?: string;
+  requires_card_upfront?: boolean;
+  trial_ends_at?: string | null;
+  /**
+   * True when the free trial ended and no card was ever added: the only signal
+   * for the blocked screen. Absent on backends that predate it, which reads as
+   * false. A payer who missed a payment is false here too.
+   */
+  trial_expired?: boolean;
+  trial_mode?: "no_card" | "card_upfront" | null;
   created_at?: string;
   updated_at?: string;
 }

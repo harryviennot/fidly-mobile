@@ -49,6 +49,7 @@
     "goHome": "Go Home",
     "programNowPoints": "This program switched to points. Scan the card again to enter the amount.",
     "billingRequired": "This business's subscription is paused. The owner needs to update the payment method before you can scan.",
+    "billingRequiredManager": "This business's subscription is paused. Update the payment method in your Stampeo dashboard on the web to keep scanning.",
     "accessDenied": "You do not have access to this business. Ask the owner to check your invitation.",
     "rewardUnavailable": "That reward is no longer available. It may have expired or already been used.",
     "notEligible": "This customer doesn't have a reward to claim yet.",
