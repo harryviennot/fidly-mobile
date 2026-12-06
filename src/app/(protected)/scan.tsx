@@ -19,6 +19,7 @@ import { useLocation } from "@/contexts/location-context";
 import { withOpacity } from "@/utils/colors";
 import { BusinessChip } from "@/components/BusinessChip";
 import { BillingPausedScreen } from "@/components/billing/BillingPausedScreen";
+import { OfflineStatusStrip } from "@/components/offline/OfflineStatusStrip";
 import { shouldShowBillingPaused } from "@/lib/billing/paused";
 
 
@@ -184,6 +185,8 @@ export default function ScanScreen() {
           </View>
         </View>
       )}
+
+      <OfflineStatusStrip />
 
       {isFocused ? (
         <CameraView

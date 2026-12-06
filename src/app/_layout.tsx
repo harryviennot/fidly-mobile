@@ -1,3 +1,4 @@
+import "@/lib/offline/background-task";
 import { ActivityIndicator, View, StyleSheet, Platform } from "react-native";
 import { Stack, useNavigationContainerRef } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -11,6 +12,7 @@ import "@/locales/i18n";
 import { restoreStoredLanguage } from "@/lib/app-language";
 import { AuthProvider, useAuth } from "@/contexts/auth-context";
 import { BusinessProvider } from "@/contexts/business-context";
+import { OfflineQueueProvider } from "@/contexts/offline-queue-context";
 import { ThemeProvider } from "@/contexts/theme-context";
 import { AlertProvider } from "@/contexts/alert-context";
 import { LocationProvider } from "@/contexts/location-context";
@@ -136,13 +138,15 @@ function RootLayout() {
       <AuthProvider>
         <UpdateGateProvider>
           <BusinessProvider>
-            <ThemeProvider>
-              <AlertProvider>
-                <LocationProvider>
-                  <RootNavigator />
-                </LocationProvider>
-              </AlertProvider>
-            </ThemeProvider>
+            <OfflineQueueProvider>
+              <ThemeProvider>
+                <AlertProvider>
+                  <LocationProvider>
+                    <RootNavigator />
+                  </LocationProvider>
+                </AlertProvider>
+              </ThemeProvider>
+            </OfflineQueueProvider>
           </BusinessProvider>
         </UpdateGateProvider>
       </AuthProvider>

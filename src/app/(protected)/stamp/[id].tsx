@@ -15,6 +15,10 @@ import { shouldShowBillingPaused } from "@/lib/billing/paused";
 import { StampFlow } from "@/components/confirmation/StampFlow";
 import { PointsFlow } from "@/components/confirmation/PointsFlow";
 import { ScanLockProvider, useScanLock } from "@/contexts/scan-lock-context";
+import { useOfflineQueue, useScanScreenOpen } from "@/contexts/offline-queue-context";
+import { useConnectivity } from "@/hooks/useConnectivity";
+import { OfflineScanScreen } from "@/components/offline/OfflineScanScreen";
+import { opensOfflineScreen } from "@/lib/offline/save-decision";
 import type { Customer } from "@/types/api";
 
 /**
@@ -30,6 +34,9 @@ import type { Customer } from "@/types/api";
  * Owns the single customer fetch + the shared loading skeleton and load-error
  * screen, so each flow receives a loaded customer (points renders its keypad
  * immediately while the header populates).
+ *
+ * With no connection, or when the customer load never reaches the server, the
+ * offline scan screen takes over before any error screen, and stays for this scan.
  */
 export default function StampScreen() {
   // The provider wraps the screen so the flows below can publish "a request is
@@ -50,6 +57,20 @@ function ConfirmationRoute() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const { isOnline } = useConnectivity();
+  const offlineQueue = useOfflineQueue();
+  // Sending saved scans pauses while this screen is open.
+  useScanScreenOpen();
+
+  // Once this scan went offline it stays offline: a connection that comes back
+  // mid-entry must not swap the screen under the employee's thumb.
+  const [offlineLatched, setOfflineLatched] = useState(false);
+  const goesOffline = offlineQueue.enabled && opensOfflineScreen({ online: isOnline, loadError });
+  useEffect(() => {
+    if (goesOffline) setOfflineLatched(true);
+  }, [goesOffline]);
+  const showOfflineScreen = offlineLatched || goesOffline;
 
   const loadCustomer = useCallback(async () => {
     if (!currentBusiness?.id) {
@@ -57,23 +78,31 @@ function ConfirmationRoute() {
       setLoading(false);
       return;
     }
+    // No connection: there is no customer to load, and waiting on a timeout
+    // would only delay the offline screen.
+    if (offlineQueue.enabled && !isOnline) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       setError(null);
+      setLoadError(null);
       const data = await getCustomer(currentBusiness.id, id);
       setCustomer(data);
     } catch (err) {
       // The backend's 404 detail is the English "Customer not found"; rendering
       // it put an English banner on a French screen. Map the code instead.
+      setLoadError(err);
       setError(t(loadErrorKey(err) as never));
     } finally {
       setLoading(false);
     }
-  }, [id, currentBusiness?.id, t]);
+  }, [id, currentBusiness?.id, t, isOnline, offlineQueue.enabled]);
 
   useEffect(() => {
-    loadCustomer();
-  }, [loadCustomer]);
+    if (!offlineLatched) loadCustomer();
+  }, [loadCustomer, offlineLatched]);
 
   // Every way off this screen has to be shut while a scan is in flight, not
   // just the buttons. Leaving unmounts the flow and with it the key ledger, so
@@ -117,6 +146,11 @@ function ConfirmationRoute() {
   // Trial ended without a card, including one a scan just found out about.
   if (shouldShowBillingPaused(currentBusiness)) {
     return <BillingPausedScreen />;
+  }
+
+  // No connection, or the load never reached the server: save the scan on the phone.
+  if (showOfflineScreen && !customer && currentBusiness) {
+    return <OfflineScanScreen businessId={currentBusiness.id} enrollmentId={id} />;
   }
 
   // Fatal load error (no customer to show).

@@ -44,6 +44,8 @@ import { HeldRewardsList } from "@/components/confirmation/HeldRewardsList";
 import { LevelUpNote } from "@/components/levels/LevelUpNote";
 import { PerkCallout } from "@/components/levels/PerkCallout";
 import { useLevelUpSuccess } from "@/components/levels/useLevelUpSuccess";
+import { SaveForLaterButton } from "@/components/offline/SaveForLaterButton";
+import { useOfflineSave, type AttemptStart } from "@/components/offline/useOfflineSave";
 import type { BankedReward, Customer, StampResponse } from "@/types/api";
 import { PressableScale } from "@/components/PressableScale";
 import { ConfirmationScaffold } from "./ConfirmationScaffold";
@@ -82,6 +84,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   const { selectedLocation } = useLocation();
   const billingGate = useBillingGate();
   const { theme, design, refreshTheme } = useTheme();
+  const offline = useOfflineSave({ action: "stamp", businessId, enrollmentId });
+  const { clearOffer } = offline;
 
   const [stamping, setStamping] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
@@ -206,7 +210,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // still worth reading.
   useEffect(() => {
     setRetry((current) => (current?.kind === "stamp" ? null : current));
-  }, [quantity]);
+    clearOffer();
+  }, [quantity, clearOffer]);
 
   // Explicit plural key selection: we know the count, so never show a "(s)"
   // guess. (The form is picked in JS rather than by i18next, whose resolver is
@@ -287,11 +292,13 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
     };
 
     if (!writeLock.tryAcquire()) return;
+    const attempt = { startedAt: Date.now(), override };
     try {
       setStamping(true);
       setPhase("submitting");
       setError(null);
       setRetry(null);
+      clearOffer();
       // This attempt is its own: a previous one having been merely confirmed
       // must not put "already counted" on top of a fresh success.
       setAlreadyCounted(false);
@@ -340,7 +347,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       // employee next returns to the lobby, so it never interrupts scanning.
       markScanCompleted();
     } catch (err) {
-      await handleAddFailure(err, before, fingerprint);
+      await handleAddFailure(err, before, fingerprint, attempt);
     } finally {
       writeLock.release();
       setStamping(false);
@@ -357,9 +364,17 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   async function handleAddFailure(
     err: unknown,
     before: ReconcileTarget,
-    fingerprint: string
+    fingerprint: string,
+    attempt: AttemptStart
   ) {
     const failure = classifyMutationFailure(err);
+    // What the offline queue needs to send this same request later.
+    const unsent = {
+      clientKey: clientKeys.current[fingerprint],
+      quantity,
+      startedAt: attempt.startedAt,
+      capOverride: attempt.override,
+    };
 
     if (failure === "timeout") {
       // Sent, never answered. It may have landed, so ask before saying anything.
@@ -378,13 +393,17 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       // the copy promises only that trying again is safe.
       setError(t(recoveryErrorKey(verdict) as never));
       setRetry({ kind: "stamp" });
+      // The check failed too: the employee may save it for later under the same key.
+      await offline.onFailure({ ...unsent, failure, verdict });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     if (failure === "offline") {
-      // Nothing left the phone, so there is nothing to reconcile.
-      setError(t("errors.offline"));
+      // Nothing left the phone, so there is nothing to reconcile: save it.
+      const outcome = await offline.onFailure({ ...unsent, failure });
+      if (outcome.kind === "saved") return;
+      setError(outcome.kind === "refused" ? outcome.message : t("errors.offline"));
       setRetry({ kind: "stamp" });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
@@ -845,6 +864,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
     </>
   );
 
+  // The scan is safe on this phone: nothing else on this screen applies.
+  if (offline.saved) return offline.savedScreen;
+
   // Paused member error — dedicated screen with Go Home action.
   if (isPausedError) {
     return (
@@ -1202,6 +1224,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
               <Text style={styles.inlineErrorText}>{error}</Text>
             </Animated.View>
           )}
+          {offline.offer && <SaveForLaterButton offline={offline} />}
       </View>
 
       {/* Named rewards the customer holds, one row each so the employee
