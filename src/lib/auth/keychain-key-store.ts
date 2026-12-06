@@ -91,10 +91,13 @@ export function createKeychainKeyStore({
 
   return {
     async getItemAsync(key) {
+      await moving.get(key);
       const moved = await secureStore.getItemAsync(key, current);
       if (moved !== null) return moved;
       const legacy = await secureStore.getItemAsync(key);
-      if (legacy === null) return null;
+      // Nothing in the old service may only mean a concurrent read finished
+      // moving the key after the first look: the new service has it by now.
+      if (legacy === null) return secureStore.getItemAsync(key, current);
       await moveOnce(key, legacy);
       return legacy;
     },

@@ -236,9 +236,12 @@ export function createSessionController({
     const probe = await probeNetwork();
     if (isOffline(probe)) {
       if (usable && cache) enter(cache);
-      // Nothing to open and nothing to refresh with: the welcome screen, now. The
-      // stored session stays, and signs the employee in if the network returns.
-      else if (!stopped) sink.setLoading(false);
+      // Nothing to open and no network interface to refresh with: the welcome
+      // screen, now. The stored session stays, and signs the employee in if the
+      // network returns. A reachability check saying "no internet" over a live
+      // interface is not trusted this far: it can be wrong, and the welcome
+      // screen would then show while the refresh is still succeeding.
+      else if (probe.isConnected === false && !stopped) sink.setLoading(false);
       return;
     }
 

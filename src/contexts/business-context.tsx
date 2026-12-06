@@ -11,7 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { useAuth } from "./auth-context";
 import { getUserMemberships } from "../api/memberships";
-import { createSelectionOwner } from "./business-selection";
+import { createSelectionOwner, isMembershipsResolved } from "./business-selection";
 import { identityStore } from "@/lib/auth/native-identity";
 import { loadMemberships, type LoadFailure } from "@/lib/offline/load-with-cache";
 import type { Business, Membership } from "../types/api";
@@ -204,7 +204,12 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     <BusinessContext.Provider
       value={{
         memberships,
-        membershipsResolved: !!userId && resolvedFor === userId,
+        membershipsResolved: isMembershipsResolved({
+          userId,
+          resolvedFor,
+          loading,
+          membershipCount: memberships.length,
+        }),
         currentBusiness,
         currentMembership,
         loading,

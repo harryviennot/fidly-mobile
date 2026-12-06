@@ -17,3 +17,22 @@ export function createSelectionOwner(initialUserId: UserId) {
     },
   };
 }
+
+/**
+ * Whether the shop list has been answered for the signed-in employee, so that
+ * an empty list can be read as "on no team".
+ *
+ * It has not been answered while the list is being asked for again after a
+ * failure: the error is cleared and the list is still empty, which would
+ * otherwise read as an empty team and send the employee to the team-code screen.
+ */
+export function isMembershipsResolved(input: {
+  userId: UserId;
+  /** The employee whose answer the state currently holds. */
+  resolvedFor: string | null;
+  loading: boolean;
+  membershipCount: number;
+}): boolean {
+  if (!input.userId || input.resolvedFor !== input.userId) return false;
+  return !(input.loading && input.membershipCount === 0);
+}

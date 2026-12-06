@@ -32,17 +32,23 @@ function fakeKeychain() {
     failSetIn: null as string | null,
     failDeleteIn: null as string | null,
     dropSetsIn: null as string | null,
+    /** The Nth read in this service answers with what the keychain held when it was asked, but only once this opens. */
+    stallRead: null as { service: string; number: number; until: Promise<void> } | null,
   };
-  const calls = { setsIn: [] as string[] };
+  const calls = { setsIn: [] as string[], readsIn: {} as Record<string, number> };
   const address = (key: string, options?: SecureStoreOptions) =>
     `${options?.keychainService ?? DEFAULT_SERVICE}|${key}`;
 
   const store: SecureStoreLike = {
     async getItemAsync(key, options) {
+      const service = options?.keychainService ?? DEFAULT_SERVICE;
+      calls.readsIn[service] = (calls.readsIn[service] ?? 0) + 1;
       const row = rows.get(address(key, options));
-      if (!row) return null;
-      if (faults.locked && row.accessible === WHEN_UNLOCKED) throw new Error("item not available while locked");
-      return row.value;
+      if (row && faults.locked && row.accessible === WHEN_UNLOCKED) throw new Error("item not available while locked");
+      const answer = row ? row.value : null;
+      const stall = faults.stallRead;
+      if (stall && stall.service === service && stall.number === calls.readsIn[service]) await stall.until;
+      return answer;
     },
     async setItemAsync(key, value, options) {
       const service = options?.keychainService ?? DEFAULT_SERVICE;
@@ -185,6 +191,33 @@ describe("a key move that does not complete", () => {
     expect(await openAfterTheChange(keychain, before.data).getItem(KEY)).toBe(SESSION);
     expect(newRow(keychain)?.accessible).toBe(AFTER_FIRST_UNLOCK);
     expect(await openAfterTheChange(keychain, before.data).getItem(KEY)).toBe(SESSION);
+  });
+});
+
+describe("two readers opening the app at the same moment", () => {
+  it("both get the session while the key is being moved", async () => {
+    const keychain = fakeKeychain();
+    const before = installBeforeTheChange(keychain);
+    await before.storage.setItem(KEY, SESSION);
+    const after = openAfterTheChange(keychain, before.data);
+
+    // The second reader asked the new service before the first had copied the
+    // key there, and hears the answer only after the first has finished moving
+    // it: by then the old item is gone and the new one is the only copy.
+    let release: () => void = () => {};
+    keychain.faults.stallRead = {
+      service: SESSION_KEYCHAIN_SERVICE,
+      number: 2,
+      until: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    };
+    const first = after.getItem(KEY);
+    const second = after.getItem(KEY);
+    expect(await first).toBe(SESSION);
+    release();
+
+    expect(await second).toBe(SESSION);
   });
 });
 

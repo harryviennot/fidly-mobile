@@ -23,10 +23,12 @@ export interface FakeConditions {
   offline: boolean;
   /** Refresh requests answer 400 `invalid_grant`, as for a revoked refresh token. */
   refreshRefused: boolean;
+  /** Refresh requests take this long to answer, as on a slow first launch. */
+  refreshDelayMs: number;
 }
 
 export function fakeConditions(initial: Partial<FakeConditions> = {}): FakeConditions {
-  return { offline: false, refreshRefused: false, ...initial };
+  return { offline: false, refreshRefused: false, refreshDelayMs: 0, ...initial };
 }
 
 function json(body: unknown, status = 200) {
@@ -61,6 +63,7 @@ export function fakeSupabase({ lifetime = 3600, logout, conditions }: FakeSupaba
     if (conditions?.offline) throw new TypeError("Network request failed");
     if (url.includes("grant_type=password")) return issue();
     if (url.includes("grant_type=refresh_token")) {
+      if (conditions?.refreshDelayMs) await new Promise((resolve) => setTimeout(resolve, conditions.refreshDelayMs));
       if (conditions?.refreshRefused) {
         return json(
           { error: "invalid_grant", error_description: "Invalid Refresh Token: Refresh Token Not Found" },
