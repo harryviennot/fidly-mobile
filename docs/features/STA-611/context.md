@@ -31,6 +31,6 @@ both on `feat/sta-611-offline-scans` from `origin/dev`. Plan: `plan.md` here.
   new module), RPC `add_progress_atomic` (migrations 180 + 183), flag `atomic_add_progress` (default on).
 - Time seams that already exist: `earning_caps.py` (`now=`), `events.py` (`_in_window(event, now)`).
 - `/sync` (`app/api/routes/sync.py`, `app/services/locations/queued_scans.py`) has no caller.
-- Migration number: 246 (244 STA-604, 245 STA-605). Re-check before committing.
+- Migration number: 247 (244 STA-604, 245 STA-605, 246 STA-266).
 - Tests: `docker exec fidelity-backend-1 python -m pytest -q`, but the container mounts the MAIN
   checkout: test this worktree with a throwaway `docker run -v <worktree>:/app`.

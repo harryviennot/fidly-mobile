@@ -4,7 +4,7 @@ ISSUE: STA-611 (https://linear.app/stampeo/issue/STA-611)
 LANE: guarded (delayed crediting of customer balances, crediting RPC migration, scanner sign-in)
 BRANCH: feat/sta-611-offline-scans (backend + scanner-app)
 REPOS: backend, scanner-app
-MIGRATION: yes, 246_add_progress_occurred_at.sql
+MIGRATION: yes, 247_add_progress_occurred_at.sql (246 went to STA-266)
 STATUS: APPROVED (2026-12-06, Harry), with his three additions: sending animation, reminder
 notifications, background sending
 
