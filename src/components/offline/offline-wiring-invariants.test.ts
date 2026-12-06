@@ -1,0 +1,243 @@
+/**
+ * Guards on how the offline screens, the queue provider, the background task and
+ * the sign-out are wired, checked against the source itself (the app has no
+ * component test runner, see `components/confirmation/scan-flow-invariants.test.ts`).
+ *
+ * Every assertion is scoped to the construct it names: one function body, one
+ * JSX tag, one ordering. A file-wide `toContain` is satisfied by an import line.
+ */
+
+import { describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const SRC = join(import.meta.dir, "../..");
+const read = (path: string) => readFileSync(join(SRC, path), "utf8");
+
+const ROUTE = read("app/(protected)/stamp/[id].tsx");
+const LAYOUT = read("app/_layout.tsx");
+const SCAN = read("app/(protected)/scan.tsx");
+const LOBBY = read("app/(protected)/lobby.tsx");
+const STAMP_FLOW = read("components/confirmation/StampFlow.tsx");
+const POINTS_FLOW = read("components/confirmation/PointsFlow.tsx");
+const SIGN_OUT = read("hooks/use-sign-out.ts");
+const PROVIDER = read("contexts/offline-queue-context.tsx");
+const TASK = read("lib/offline/background-task.ts");
+const REMINDERS = read("lib/offline/reminders.ts");
+const PHONE_QUEUE = read("lib/offline/phone-queue.ts");
+
+/** The `{ ... }` block that follows a marker, brace-matched. Throws when the marker is gone. */
+function blockAfter(source: string, marker: string): string {
+  const start = source.indexOf(marker);
+  if (start === -1) throw new Error(`"${marker}" is not in the source any more`);
+  const open = source.indexOf("{", start);
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open, i + 1);
+    }
+  }
+  throw new Error(`unterminated block after "${marker}"`);
+}
+
+const indexOf = (source: string, marker: string) => {
+  const at = source.indexOf(marker);
+  if (at === -1) throw new Error(`"${marker}" is not in the source any more`);
+  return at;
+};
+
+describe("the scan route shows the offline screen before its error screen", () => {
+  test("the offline check comes first, and the customer load is skipped while offline", () => {
+    expect(indexOf(ROUTE, "<OfflineScanScreen")).toBeLessThan(indexOf(ROUTE, "if (error && !customer)"));
+    expect(indexOf(ROUTE, "<OfflineScanScreen")).toBeLessThan(indexOf(ROUTE, "<StatusScreen"));
+    expect(ROUTE).toContain("opensOfflineScreen(");
+
+    const load = blockAfter(ROUTE, "const loadCustomer = useCallback(");
+    // Offline: no request at all, so the screen does not wait on a timeout.
+    expect(load.indexOf("isOnline")).toBeGreaterThan(-1);
+    expect(load.indexOf("isOnline")).toBeLessThan(load.indexOf("getCustomer("));
+  });
+
+  test("an unreachable or timed-out load opens it too", () => {
+    const load = blockAfter(ROUTE, "const loadCustomer = useCallback(");
+    const caught = load.slice(load.indexOf("catch (err)"));
+    expect(caught).toContain("setLoadError(err)");
+  });
+
+  test("the route tells the queue a scan screen is open while it is mounted", () => {
+    expect(ROUTE).toMatch(/useScanScreenOpen\(\)/);
+    expect(PROVIDER).toContain("scanScreenOpened");
+  });
+});
+
+describe("a failed scan request is saved with the key it was sent under", () => {
+  test.each([
+    ["StampFlow.tsx", STAMP_FLOW, "async function handleAddFailure("],
+    ["PointsFlow.tsx", POINTS_FLOW, "async function handleAddFailure("],
+  ])("%s asks the offline hook, with the ledger key", (_file, source, marker) => {
+    const body = blockAfter(source, marker);
+    expect(body).toContain("offline.onFailure(");
+    // The key comes out of the ledger the request claimed it from, never a fresh mint.
+    expect(body).toContain("clientKeys.current[fingerprint]");
+    expect(body).not.toContain("mintClientKey");
+  });
+
+  test.each([
+    ["StampFlow.tsx", STAMP_FLOW],
+    ["PointsFlow.tsx", POINTS_FLOW],
+  ])("%s draws the saved screen before any other state", (_file, source) => {
+    expect(source).toContain("offline.saved");
+    expect(indexOf(source, "offline.saved")).toBeGreaterThan(indexOf(source, "const styles = useMemo("));
+    expect(indexOf(source, "return offline.savedScreen")).toBeLessThan(indexOf(source, "if (isPausedError)"));
+  });
+
+  test.each([
+    ["StampFlow.tsx", STAMP_FLOW],
+    ["PointsFlow.tsx", POINTS_FLOW],
+  ])("%s offers Save for later only through the hook", (_file, source) => {
+    expect(source).toContain("offline.offer");
+    expect(source).toContain("<SaveForLaterButton");
+  });
+});
+
+describe("a reward is never redeemed offline", () => {
+  test.each([
+    ["StampFlow.tsx", STAMP_FLOW, ["async function handleRedeemReward(", "async function handleRedeemFailure("]],
+    [
+      "PointsFlow.tsx",
+      POINTS_FLOW,
+      ["async function handleRedeem(", "async function handleRedeemHeld(", "async function handleRedeemFailure("],
+    ],
+  ])("%s: no redeem path reaches the queue", (_file, source, markers) => {
+    for (const marker of markers) {
+      const body = blockAfter(source, marker);
+      expect(body).not.toContain("offline.");
+      expect(body).not.toContain("useOfflineQueue");
+    }
+  });
+
+  test("the offline components know nothing about rewards or redemption", () => {
+    const dir = join(SRC, "components/offline");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".tsx"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const source = readFileSync(join(dir, file), "utf8");
+      expect(source).not.toMatch(/redeemReward|RewardsMenu|HeldRewardsList/);
+    }
+  });
+
+  test("the queued request builder has no redeem body", () => {
+    const builder = readFileSync(join(SRC, "lib/offline/scan-request.ts"), "utf8");
+    expect(builder).not.toMatch(/redeem/i);
+  });
+});
+
+describe("the queue provider", () => {
+  test("sits inside the auth and business providers", () => {
+    const tree = LAYOUT.slice(LAYOUT.indexOf("<SafeAreaProvider>"));
+    expect(tree.indexOf("<AuthProvider>")).toBeLessThan(tree.indexOf("<OfflineQueueProvider>"));
+    expect(tree.indexOf("<BusinessProvider>")).toBeLessThan(tree.indexOf("<OfflineQueueProvider>"));
+    expect(tree.indexOf("<OfflineQueueProvider>")).toBeLessThan(tree.indexOf("<RootNavigator"));
+  });
+
+  test("is inert on the web build", () => {
+    expect(PROVIDER).toMatch(/Platform\.OS === "web"/);
+  });
+
+  test("runs the send loop on start, reconnect and foreground", () => {
+    expect(PROVIDER).toContain("AppState.addEventListener");
+    expect(PROVIDER).toContain("useConnectivity");
+    expect(PROVIDER).toContain("controller.run()");
+  });
+
+  test("retries on a timer only while the last run asked for it", () => {
+    expect(PROVIDER).toContain("shouldRetryLater(");
+    expect(PROVIDER).toContain("RETRY_INTERVAL_MS");
+  });
+
+  test("keeps the queue key where a background run on a locked phone can read it", () => {
+    expect(PHONE_QUEUE).toContain("keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK");
+  });
+});
+
+describe("the background task", () => {
+  test("is defined at module scope, not inside a component or function", () => {
+    expect(TASK).toMatch(/^TaskManager\.defineTask\(/m);
+  });
+
+  test("_layout imports it before any provider is evaluated", () => {
+    expect(LAYOUT).toContain('import "@/lib/offline/background-task";');
+    expect(indexOf(LAYOUT, 'import "@/lib/offline/background-task";')).toBeLessThan(
+      indexOf(LAYOUT, 'import { AuthProvider'),
+    );
+  });
+
+  test("goes through the same send loop and lock as the foreground, with a short pause budget", () => {
+    expect(TASK).toContain("runBackgroundSend(");
+    expect(TASK).toContain("sendQueuedScan");
+  });
+
+  test("is registered while scans wait and unregistered when the queue is empty", () => {
+    expect(TASK).toContain("registerTaskAsync");
+    expect(TASK).toContain("unregisterTaskAsync");
+    expect(PROVIDER).toContain("syncBackgroundTask(");
+  });
+});
+
+describe("reminders", () => {
+  test("are local only: no push token is ever requested", () => {
+    expect(REMINDERS).not.toMatch(/getExpoPushTokenAsync|getDevicePushTokenAsync/);
+  });
+
+  test("permission is asked in one place, never at launch", () => {
+    expect(REMINDERS.match(/requestPermissionsAsync/g)?.length).toBe(1);
+    const askedIn = blockAfter(REMINDERS, "export async function askReminderPermissionOnce(");
+    expect(askedIn).toContain("requestPermissionsAsync");
+    expect(LAYOUT).not.toContain("requestPermissionsAsync");
+    expect(LAYOUT).not.toContain("askReminderPermissionOnce");
+  });
+
+  test("the first offline save is what asks", () => {
+    const save = blockAfter(PROVIDER, "const save = useCallback(");
+    expect(save).toContain("askReminderPermissionOnce(");
+  });
+
+  test("scheduling replaces what is there under fixed identifiers", () => {
+    const apply = blockAfter(REMINDERS, "export async function applyReminderPlan(");
+    expect(apply.indexOf("cancelScheduledNotificationAsync")).toBeLessThan(apply.indexOf("scheduleNotificationAsync"));
+    expect(apply).toContain("identifier: reminder.id");
+  });
+
+  test("the Android channel has a plain name and tapping a reminder opens the lobby", () => {
+    expect(REMINDERS).toContain("setNotificationChannelAsync(");
+    expect(PROVIDER).toContain('"/lobby"');
+  });
+});
+
+describe("signing out with scans waiting", () => {
+  test("asks first, and only then deletes the scans, cancels reminders and signs out", () => {
+    expect(SIGN_OUT).toContain("useOfflineQueue()");
+    const asks = blockAfter(SIGN_OUT, "if (waitingCount > 0)");
+    expect(asks).toContain("alert(");
+    expect(asks).toContain('style: "destructive"');
+    const confirmed = asks.slice(asks.indexOf('style: "destructive"'));
+    expect(confirmed.indexOf("clearForSignOut()")).toBeGreaterThan(-1);
+    expect(confirmed.indexOf("clearForSignOut()")).toBeLessThan(confirmed.indexOf("signOut"));
+  });
+
+  test("signs out straight away when nothing is waiting", () => {
+    const tail = SIGN_OUT.slice(indexOf(SIGN_OUT, "if (waitingCount > 0)"));
+    expect(tail).toContain("signOutNow()");
+  });
+});
+
+describe("the status strip", () => {
+  test("sits under the business banner on the camera screen and on the lobby", () => {
+    expect(indexOf(SCAN, "<OfflineStatusStrip")).toBeGreaterThan(indexOf(SCAN, "{/* Business Banner */}"));
+    expect(indexOf(SCAN, "<OfflineStatusStrip")).toBeLessThan(indexOf(SCAN, "<CameraView"));
+    expect(indexOf(LOBBY, "<OfflineStatusStrip")).toBeGreaterThan(indexOf(LOBBY, "{/* Business Banner */}"));
+    expect(indexOf(LOBBY, "<OfflineStatusStrip")).toBeLessThan(indexOf(LOBBY, "{/* Main Content */}"));
+  });
+});

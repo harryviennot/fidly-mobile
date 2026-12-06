@@ -31,6 +31,11 @@ interface BlockButtonProps {
   badge?: string;
   loading?: boolean;
   disabled?: boolean;
+  /**
+   * Colours for a primary block on a screen behind login, where the business's
+   * own theme replaces the brand orange. Ignored by the other variants.
+   */
+  accent?: { background: string; foreground: string };
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   testID?: string;
@@ -57,6 +62,7 @@ export function BlockButton({
   badge,
   loading = false,
   disabled = false,
+  accent,
   style,
   accessibilityLabel,
   testID,
@@ -101,6 +107,9 @@ export function BlockButton({
     onPress();
   };
 
+  const themed = variant === "primary" ? accent : undefined;
+  const foreground = themed?.foreground ?? (variant === "primary" ? colors.onBrand : colors.ink);
+
   const tone =
     variant === "primary"
       ? { block: styles.primary, title: styles.primaryTitle, sub: styles.primarySub }
@@ -119,7 +128,12 @@ export function BlockButton({
         accessibilityLabel={accessibilityLabel ?? title}
         accessibilityState={{ disabled: inactive, busy: loading }}
         testID={testID}
-        style={[styles.block, tone.block, inactive && styles.inactive]}
+        style={[
+          styles.block,
+          tone.block,
+          themed && { backgroundColor: themed.background },
+          inactive && styles.inactive,
+        ]}
       >
         {/* The spinner takes the icon's place rather than replacing the whole
             row: the label is what tells the employee which provider they are
@@ -127,9 +141,7 @@ export function BlockButton({
         {loading || icon ? (
           <View style={styles.icon}>
             {loading ? (
-              <ActivityIndicator
-                color={variant === "primary" ? colors.onBrand : colors.ink}
-              />
+              <ActivityIndicator color={foreground} />
             ) : (
               icon
             )}
@@ -143,7 +155,7 @@ export function BlockButton({
             the link renders as nothing at all. Sizing to the text keeps it
             visible either way. */}
         <View style={[styles.copy, isQuiet && styles.quietCopy]}>
-          <Text style={[styles.title, tone.title]} numberOfLines={1}>
+          <Text style={[styles.title, tone.title, themed && { color: foreground }]} numberOfLines={1}>
             {title}
           </Text>
           {subtitle ? (
@@ -161,7 +173,7 @@ export function BlockButton({
           <ArrowRightIcon
             size={20}
             weight="bold"
-            color={variant === "primary" ? colors.onBrand : colors.ink}
+            color={foreground}
           />
         ) : null}
       </Pressable>
