@@ -67,6 +67,10 @@ ORDER BY created_at DESC LIMIT 10;
 - **Retired elsewhere:** `POST /sync` is gone. Backend ST-11 (`stamps.md`) and TC-01 to TC-04
   (`tenant-isolation.md`) are retired; OFF-02 and OFF-08 replace them.
 - **Opening the app offline** is SES-05 in `session.md`; OFF-07 only adds the scanning part.
+- **F01 (cold start, expired token, online): fixed pending re-verification.** One run showed
+  "An unexpected error occurred", then Retry led to the join screen. Retry is fixed and two
+  related races too (6d813a6); the first error was not reproduced. Before OFF-01, cold-start
+  the app online with an expired token (sign in, wait over an hour) three times: lobby each time.
 - **Android notification icon:** no Stampeo small icon exists yet, so Android shows a plain
   shape in the status bar. Not a failure of OFF-10.
 
