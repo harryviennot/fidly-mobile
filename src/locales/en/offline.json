@@ -1,0 +1,94 @@
+{
+  "strip": {
+    "open": "See the scans saved on this phone",
+    "offline": "Offline. Scans are saved on this phone.",
+    "offlineWaiting_one": "Offline. 1 scan saved on this phone.",
+    "offlineWaiting_few": "Offline. {{count}} scans saved on this phone.",
+    "offlineWaiting_many": "Offline. {{count}} scans saved on this phone.",
+    "offlineWaiting_other": "Offline. {{count}} scans saved on this phone.",
+    "waiting_one": "1 scan waiting to be sent",
+    "waiting_few": "{{count}} scans waiting to be sent",
+    "waiting_many": "{{count}} scans waiting to be sent",
+    "waiting_other": "{{count}} scans waiting to be sent",
+    "sending_one": "Sending, 1 left",
+    "sending_few": "Sending, {{count}} left",
+    "sending_many": "Sending, {{count}} left",
+    "sending_other": "Sending, {{count}} left",
+    "notAdded_one": "1 scan not added",
+    "notAdded_few": "{{count}} scans not added",
+    "notAdded_many": "{{count}} scans not added",
+    "notAdded_other": "{{count}} scans not added",
+    "sent_one": "1 scan sent",
+    "sent_few": "{{count}} scans sent",
+    "sent_many": "{{count}} scans sent",
+    "sent_other": "{{count}} scans sent"
+  },
+  "sheet": {
+    "title": "Scans on this phone",
+    "waiting": "Waiting to be sent",
+    "notAdded": "Not added",
+    "remove": "Remove"
+  },
+  "row": {
+    "stamps_one": "+1 stamp",
+    "stamps_few": "+{{count}} stamps",
+    "stamps_many": "+{{count}} stamps",
+    "stamps_other": "+{{count}} stamps",
+    "amount": "Ticket {{amount}}"
+  },
+  "reason": {
+    "too_old": "Older than 7 days",
+    "time_invalid": "The phone's clock was off",
+    "card_not_found": "Not a card from this shop",
+    "limit_reached": "The customer had reached their limit",
+    "key_conflict": "Already used for another scan",
+    "program_changed": "The shop switched between stamps and points",
+    "location_not_allowed": "You can't scan at this location",
+    "rejected": "The server refused it"
+  },
+  "note": {
+    "timeout": "No answer yet, trying again",
+    "server": "Server busy, trying again",
+    "session": "Sign in again to send it",
+    "member_paused": "Your scanning is paused",
+    "billing": "The shop's subscription needs attention",
+    "access": "You no longer have access to this shop",
+    "unexpected": "Will try again"
+  },
+  "screen": {
+    "title": "You're offline",
+    "lead": "Save this scan and it goes through when you're back online.",
+    "save": "Save scan",
+    "rewards": "Rewards need a connection.",
+    "duplicate": "This card was scanned a few minutes ago. Save it again only for a new purchase.",
+    "full": "This phone already holds {{count}} scans. Connect to send them before saving more.",
+    "saveFailed": "Couldn't save this scan. Try again.",
+    "noProgramBody": "This phone needs to see the shop's card once with a connection. After that you can scan offline."
+  },
+  "saved": {
+    "title": "Saved on this phone",
+    "waiting_one": "1 scan waiting to be sent.",
+    "waiting_few": "{{count}} scans waiting to be sent.",
+    "waiting_many": "{{count}} scans waiting to be sent.",
+    "waiting_other": "{{count}} scans waiting to be sent."
+  },
+  "saveForLater": "Save for later",
+  "signOut": {
+    "title": "Scans are still waiting",
+    "message_one": "1 scan hasn't been sent. Signing out deletes it.",
+    "message_few": "{{count}} scans haven't been sent. Signing out deletes them.",
+    "message_many": "{{count}} scans haven't been sent. Signing out deletes them.",
+    "message_other": "{{count}} scans haven't been sent. Signing out deletes them.",
+    "confirm": "Delete and sign out"
+  },
+  "reminder": {
+    "channel": "Waiting scans",
+    "title": "Scans are waiting on this phone",
+    "body_one": "1 scan hasn't been sent. Open Stampeo with a connection to send it.",
+    "body_few": "{{count}} scans haven't been sent. Open Stampeo with a connection to send them.",
+    "body_many": "{{count}} scans haven't been sent. Open Stampeo with a connection to send them.",
+    "body_other": "{{count}} scans haven't been sent. Open Stampeo with a connection to send them.",
+    "lastTitle": "A saved scan will be lost tomorrow",
+    "lastBody": "Open Stampeo with a connection today to send it. Scans older than 7 days can't be sent."
+  }
+}

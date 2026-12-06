@@ -1,0 +1,94 @@
+{
+  "strip": {
+    "open": "Ver los escaneos guardados en este teléfono",
+    "offline": "Sin conexión. Los escaneos se guardan en este teléfono.",
+    "offlineWaiting_one": "Sin conexión. 1 escaneo guardado en este teléfono.",
+    "offlineWaiting_few": "Sin conexión. {{count}} escaneos guardados en este teléfono.",
+    "offlineWaiting_many": "Sin conexión. {{count}} escaneos guardados en este teléfono.",
+    "offlineWaiting_other": "Sin conexión. {{count}} escaneos guardados en este teléfono.",
+    "waiting_one": "1 escaneo pendiente de envío",
+    "waiting_few": "{{count}} escaneos pendientes de envío",
+    "waiting_many": "{{count}} escaneos pendientes de envío",
+    "waiting_other": "{{count}} escaneos pendientes de envío",
+    "sending_one": "Enviando, queda 1",
+    "sending_few": "Enviando, quedan {{count}}",
+    "sending_many": "Enviando, quedan {{count}}",
+    "sending_other": "Enviando, quedan {{count}}",
+    "notAdded_one": "1 escaneo sin añadir",
+    "notAdded_few": "{{count}} escaneos sin añadir",
+    "notAdded_many": "{{count}} escaneos sin añadir",
+    "notAdded_other": "{{count}} escaneos sin añadir",
+    "sent_one": "1 escaneo enviado",
+    "sent_few": "{{count}} escaneos enviados",
+    "sent_many": "{{count}} escaneos enviados",
+    "sent_other": "{{count}} escaneos enviados"
+  },
+  "sheet": {
+    "title": "Escaneos en este teléfono",
+    "waiting": "Pendientes de envío",
+    "notAdded": "Sin añadir",
+    "remove": "Quitar"
+  },
+  "row": {
+    "stamps_one": "+1 sello",
+    "stamps_few": "+{{count}} sellos",
+    "stamps_many": "+{{count}} sellos",
+    "stamps_other": "+{{count}} sellos",
+    "amount": "Ticket de {{amount}}"
+  },
+  "reason": {
+    "too_old": "Más de 7 días",
+    "time_invalid": "La hora del teléfono estaba desajustada",
+    "card_not_found": "No es una tarjeta de este comercio",
+    "limit_reached": "El cliente había llegado a su límite",
+    "key_conflict": "Ya se usó para otro escaneo",
+    "program_changed": "El comercio cambió entre sellos y puntos",
+    "location_not_allowed": "No puedes escanear en este establecimiento",
+    "rejected": "El servidor lo rechazó"
+  },
+  "note": {
+    "timeout": "Sin respuesta, se reintenta",
+    "server": "Servidor ocupado, se reintenta",
+    "session": "Inicia sesión de nuevo para enviarlo",
+    "member_paused": "Tu acceso para escanear está en pausa",
+    "billing": "La suscripción del comercio necesita atención",
+    "access": "Ya no tienes acceso a este comercio",
+    "unexpected": "Se reintentará"
+  },
+  "screen": {
+    "title": "Estás sin conexión",
+    "lead": "Guarda este escaneo y se enviará cuando vuelva la conexión.",
+    "save": "Guardar escaneo",
+    "rewards": "Las recompensas necesitan conexión.",
+    "duplicate": "Esta tarjeta se escaneó hace unos minutos. Vuelve a guardarla solo si es una compra nueva.",
+    "full": "Este teléfono ya guarda {{count}} escaneos. Conéctate para enviarlos antes de guardar más.",
+    "saveFailed": "No se pudo guardar este escaneo. Inténtalo de nuevo.",
+    "noProgramBody": "Este teléfono necesita ver una vez la tarjeta del comercio con conexión. Después podrás escanear sin conexión."
+  },
+  "saved": {
+    "title": "Guardado en este teléfono",
+    "waiting_one": "1 escaneo pendiente de envío.",
+    "waiting_few": "{{count}} escaneos pendientes de envío.",
+    "waiting_many": "{{count}} escaneos pendientes de envío.",
+    "waiting_other": "{{count}} escaneos pendientes de envío."
+  },
+  "saveForLater": "Guardar para después",
+  "signOut": {
+    "title": "Aún hay escaneos pendientes",
+    "message_one": "1 escaneo no se ha enviado. Si cierras sesión, se borra.",
+    "message_few": "{{count}} escaneos no se han enviado. Si cierras sesión, se borran.",
+    "message_many": "{{count}} escaneos no se han enviado. Si cierras sesión, se borran.",
+    "message_other": "{{count}} escaneos no se han enviado. Si cierras sesión, se borran.",
+    "confirm": "Borrar y cerrar sesión"
+  },
+  "reminder": {
+    "channel": "Escaneos pendientes",
+    "title": "Hay escaneos pendientes en este teléfono",
+    "body_one": "1 escaneo no se ha enviado. Abre Stampeo con conexión para enviarlo.",
+    "body_few": "{{count}} escaneos no se han enviado. Abre Stampeo con conexión para enviarlos.",
+    "body_many": "{{count}} escaneos no se han enviado. Abre Stampeo con conexión para enviarlos.",
+    "body_other": "{{count}} escaneos no se han enviado. Abre Stampeo con conexión para enviarlos.",
+    "lastTitle": "Un escaneo se perderá mañana",
+    "lastBody": "Abre Stampeo con conexión hoy para enviarlo. Los escaneos de más de 7 días ya no se pueden enviar."
+  }
+}

@@ -12,6 +12,7 @@ import type enJoin from './en/join.json';
 import type enOnboarding from './en/onboarding.json';
 import type enWelcome from './en/welcome.json';
 import type enBilling from './en/billing.json';
+import type enOffline from './en/offline.json';
 
 declare module 'i18next' {
   interface CustomTypeOptions {
@@ -30,6 +31,7 @@ declare module 'i18next' {
       onboarding: typeof enOnboarding;
       welcome: typeof enWelcome;
       billing: typeof enBilling;
+      offline: typeof enOffline;
     };
   }
 }

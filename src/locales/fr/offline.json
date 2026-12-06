@@ -1,0 +1,94 @@
+{
+  "strip": {
+    "open": "Voir les scans enregistrés sur ce téléphone",
+    "offline": "Hors connexion. Les scans sont gardés sur ce téléphone.",
+    "offlineWaiting_one": "Hors connexion. 1 scan gardé sur ce téléphone.",
+    "offlineWaiting_few": "Hors connexion. {{count}} scans gardés sur ce téléphone.",
+    "offlineWaiting_many": "Hors connexion. {{count}} scans gardés sur ce téléphone.",
+    "offlineWaiting_other": "Hors connexion. {{count}} scans gardés sur ce téléphone.",
+    "waiting_one": "1 scan en attente d'envoi",
+    "waiting_few": "{{count}} scans en attente d'envoi",
+    "waiting_many": "{{count}} scans en attente d'envoi",
+    "waiting_other": "{{count}} scans en attente d'envoi",
+    "sending_one": "Envoi en cours, 1 restant",
+    "sending_few": "Envoi en cours, {{count}} restants",
+    "sending_many": "Envoi en cours, {{count}} restants",
+    "sending_other": "Envoi en cours, {{count}} restants",
+    "notAdded_one": "1 scan non ajouté",
+    "notAdded_few": "{{count}} scans non ajoutés",
+    "notAdded_many": "{{count}} scans non ajoutés",
+    "notAdded_other": "{{count}} scans non ajoutés",
+    "sent_one": "1 scan envoyé",
+    "sent_few": "{{count}} scans envoyés",
+    "sent_many": "{{count}} scans envoyés",
+    "sent_other": "{{count}} scans envoyés"
+  },
+  "sheet": {
+    "title": "Scans sur ce téléphone",
+    "waiting": "En attente d'envoi",
+    "notAdded": "Non ajoutés",
+    "remove": "Retirer"
+  },
+  "row": {
+    "stamps_one": "+1 tampon",
+    "stamps_few": "+{{count}} tampons",
+    "stamps_many": "+{{count}} tampons",
+    "stamps_other": "+{{count}} tampons",
+    "amount": "Ticket de {{amount}}"
+  },
+  "reason": {
+    "too_old": "Plus de 7 jours",
+    "time_invalid": "L'heure du téléphone était décalée",
+    "card_not_found": "Ce n'est pas une carte de ce commerce",
+    "limit_reached": "Le client avait atteint sa limite",
+    "key_conflict": "Déjà utilisé pour un autre scan",
+    "program_changed": "Le commerce est passé des tampons aux points, ou l'inverse",
+    "location_not_allowed": "Vous ne pouvez pas scanner à cet emplacement",
+    "rejected": "Refusé par le serveur"
+  },
+  "note": {
+    "timeout": "Pas de réponse, on réessaie",
+    "server": "Serveur occupé, on réessaie",
+    "session": "Reconnectez-vous pour l'envoyer",
+    "member_paused": "Votre accès au scanner est suspendu",
+    "billing": "L'abonnement du commerce demande une action",
+    "access": "Vous n'avez plus accès à ce commerce",
+    "unexpected": "On réessaiera"
+  },
+  "screen": {
+    "title": "Vous êtes hors connexion",
+    "lead": "Enregistrez ce scan, il sera envoyé dès que la connexion revient.",
+    "save": "Enregistrer le scan",
+    "rewards": "Les récompenses demandent une connexion.",
+    "duplicate": "Cette carte a été scannée il y a quelques minutes. Enregistrez-la à nouveau seulement pour un nouvel achat.",
+    "full": "Ce téléphone garde déjà {{count}} scans. Connectez-vous pour les envoyer avant d'en enregistrer d'autres.",
+    "saveFailed": "Impossible d'enregistrer ce scan. Réessayez.",
+    "noProgramBody": "Ce téléphone doit voir une fois la carte du commerce avec une connexion. Ensuite, vous pourrez scanner hors connexion."
+  },
+  "saved": {
+    "title": "Enregistré sur ce téléphone",
+    "waiting_one": "1 scan en attente d'envoi.",
+    "waiting_few": "{{count}} scans en attente d'envoi.",
+    "waiting_many": "{{count}} scans en attente d'envoi.",
+    "waiting_other": "{{count}} scans en attente d'envoi."
+  },
+  "saveForLater": "Enregistrer pour plus tard",
+  "signOut": {
+    "title": "Des scans attendent encore",
+    "message_one": "1 scan n'a pas été envoyé. Se déconnecter le supprime.",
+    "message_few": "{{count}} scans n'ont pas été envoyés. Se déconnecter les supprime.",
+    "message_many": "{{count}} scans n'ont pas été envoyés. Se déconnecter les supprime.",
+    "message_other": "{{count}} scans n'ont pas été envoyés. Se déconnecter les supprime.",
+    "confirm": "Supprimer et se déconnecter"
+  },
+  "reminder": {
+    "channel": "Scans en attente",
+    "title": "Des scans attendent sur ce téléphone",
+    "body_one": "1 scan n'a pas été envoyé. Ouvrez Stampeo avec une connexion pour l'envoyer.",
+    "body_few": "{{count}} scans n'ont pas été envoyés. Ouvrez Stampeo avec une connexion pour les envoyer.",
+    "body_many": "{{count}} scans n'ont pas été envoyés. Ouvrez Stampeo avec une connexion pour les envoyer.",
+    "body_other": "{{count}} scans n'ont pas été envoyés. Ouvrez Stampeo avec une connexion pour les envoyer.",
+    "lastTitle": "Un scan sera perdu demain",
+    "lastBody": "Ouvrez Stampeo avec une connexion aujourd'hui pour l'envoyer. Un scan de plus de 7 jours ne peut plus l'être."
+  }
+}
