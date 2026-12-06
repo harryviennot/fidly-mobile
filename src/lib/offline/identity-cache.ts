@@ -12,6 +12,8 @@ export const IDENTITY_CACHE_VERSION = 1;
 
 export interface OfflineIdentityCache {
   userId: string;
+  /** The address the employee signed in with, when the server gave one. */
+  email?: string | null;
   /** Epoch ms of the last load that reached the server. */
   lastOnlineAt: number;
   memberships: Membership[];
@@ -65,6 +67,7 @@ export function parseIdentityCache(raw: string | null | undefined): OfflineIdent
   if (!v.locations || typeof v.locations !== "object" || Array.isArray(v.locations)) return null;
   return {
     userId: v.userId,
+    ...(typeof v.email === "string" ? { email: v.email } : {}),
     lastOnlineAt: v.lastOnlineAt,
     memberships: v.memberships as Membership[],
     locations: v.locations as Record<string, ScannableLocationsResponse>,

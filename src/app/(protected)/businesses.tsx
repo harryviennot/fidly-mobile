@@ -76,6 +76,7 @@ export default function BusinessesScreen() {
   const { t, i18n } = useTranslation("businesses");
   const { t: tCommon } = useTranslation("common");
   const { t: tJoin } = useTranslation("join");
+  const { t: tLogin } = useTranslation("login");
   const { memberships, loading, error, selectBusiness, refreshMemberships } =
     useBusiness();
   const signOutToWelcome = useSignOut();
@@ -128,8 +129,11 @@ export default function BusinessesScreen() {
   if (error) {
     return (
       <SafeAreaView style={styles.centered} edges={["top"]}>
-        <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={refreshMemberships}>
+        {/* `error` is a kind, never text: the copy is chosen here. */}
+        <Text style={styles.errorText}>
+          {error === "network" ? tLogin("errors.networkError") : tLogin("errors.unexpected")}
+        </Text>
+        <TouchableOpacity style={styles.retryButton} onPress={() => refreshMemberships()}>
           <Text style={styles.retryButtonText}>{tCommon("retry")}</Text>
         </TouchableOpacity>
       </SafeAreaView>

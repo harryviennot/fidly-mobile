@@ -70,8 +70,8 @@ function setCookie(name: string, value: string, options: CookieOptions) {
   document.cookie = cookie;
 }
 
-const nativeAuthStorage = new LargeSecureStore();
-const nativeSessionKey = sessionStorageKey(supabaseUrl);
+export const nativeAuthStorage = new LargeSecureStore();
+export const nativeSessionKey = sessionStorageKey(supabaseUrl);
 
 export const supabase: SupabaseClient =
   Platform.OS === "web"

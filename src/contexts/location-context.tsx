@@ -10,8 +10,11 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import * as Location from "expo-location";
+import { useAuth } from "./auth-context";
 import { useBusiness } from "./business-context";
 import { getScannableLocations } from "../api/locations";
+import { identityStore } from "@/lib/auth/native-identity";
+import { loadScannableLocations, type LoadFailure } from "@/lib/offline/load-with-cache";
 import { haversineMeters } from "../utils/geo";
 import type { ScannerLocation } from "../types/api";
 
@@ -32,7 +35,8 @@ interface LocationContextType {
   scope: "all" | "assigned" | null;
   selectedLocation: ScannerLocation | null;
   loading: boolean;
-  error: string | null;
+  /** Why the last load failed, as a kind (never a transport code); the remembered locations are used when the connection is down. */
+  error: LoadFailure | null;
   /** Pro multi-location business where this user has zero accessible locations. */
   isStranded: boolean;
   selectLocation: (locationId: string) => void;
@@ -75,7 +79,9 @@ function gpsUnavailableOnWeb(): boolean {
 }
 
 export function LocationProvider({ children }: { children: ReactNode }) {
+  const { user, isOfflineSession } = useAuth();
   const { currentBusiness } = useBusiness();
+  const userId = user?.id ?? null;
   const businessId = currentBusiness?.id ?? null;
 
   const [scannableLocations, setScannableLocations] = useState<ScannerLocation[]>([]);
@@ -86,7 +92,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const [scope, setScope] = useState<"all" | "assigned" | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<ScannerLocation | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoadFailure | null>(null);
   const [proximitySuggestion, setProximitySuggestion] =
     useState<ProximitySuggestion | null>(null);
 
@@ -120,7 +126,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     async function load() {
-      if (!businessId) {
+      if (!businessId || !userId) {
         setScannableLocations([]);
         setRequiresLocation(false);
         setManagerName(null);
@@ -134,8 +140,25 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       setError(null);
       try {
-        const data = await getScannableLocations(businessId);
+        const result = await loadScannableLocations({
+          userId,
+          businessId,
+          offline: isOfflineSession,
+          fetch: () => getScannableLocations(businessId),
+          identity: identityStore,
+          canRecord: () => !cancelled,
+        });
         if (cancelled) return;
+        if (!result.ok) {
+          setError(result.failure);
+          setScannableLocations([]);
+          setRequiresLocation(false);
+          setManagerName(null);
+          setScope(null);
+          setSelectedLocation(null);
+          return;
+        }
+        const data = result.data;
 
         setScannableLocations(data.locations);
         setRequiresLocation(data.requires_location);
@@ -152,9 +175,9 @@ export function LocationProvider({ children }: { children: ReactNode }) {
           null;
         setSelectedLocation(chosen);
         if (chosen) setStoredLocationId(businessId, chosen.id);
-      } catch (err) {
+      } catch {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load locations");
+        setError("other");
         setScannableLocations([]);
         setRequiresLocation(false);
         setManagerName(null);
@@ -169,7 +192,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [businessId]);
+  }, [businessId, userId, isOfflineSession]);
 
   const getPermissionStatus = useCallback(async (): Promise<PermissionStatus> => {
     if (gpsUnavailableOnWeb()) return "denied";

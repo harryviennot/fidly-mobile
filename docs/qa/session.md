@@ -10,7 +10,7 @@ Covers whether an employee stays signed in to the scanner: across token refreshe
 
 ## SETUP: Before you start
 
-Everything below runs against dev. Nothing touches production. A native dev build is required for SES-01, SES-03 and SES-05: the web scanner keeps its session in cookies and does not use the code these cases protect.
+Everything below runs against dev. Nothing touches production. A native dev build is required for SES-01, SES-03, SES-05 and SES-07: the web scanner keeps its session in cookies and does not use the code these cases protect.
 
 ### Where things live
 
@@ -51,7 +51,7 @@ Delete the app from the phone and reinstall the dev build. That clears the store
 
 - **New runbook:** these cases are new with STA-497. The causes were traced in code and covered by unit tests (`src/lib/auth/*.test.ts`, `src/contexts/business-selection.test.ts`, `src/utils/apiErrors.test.ts`); none has been run on a device yet. The React providers themselves (`auth-context`, `business-context`) have no component tests in this repo, so SES-03 and SES-06 are the only proof of their wiring.
 - **iOS release:** the field reports (STA-439, DWICHBRO) are on iOS. A pass on Android does not prove the iOS store build has the fix; check App Store Connect shows the release live before closing STA-439.
-- **Known gap (offline):** SES-05 records today's offline cold-start behavior. It is expected to fail until the offline scanner work; it is EDGE and must not block the release.
+- **Offline session (STA-611):** SES-05 is expected to pass: the app opens on the shops the phone remembered. It needs one online load of the lobby first, and it only works for an employee who was online within 7 days. SES-07 needs two builds on a device.
 
 ---
 
@@ -103,15 +103,15 @@ Run SES-01 first. If it fails, the main fix did not work and the rest of the pas
 | EXPECT | The error screen says "You do not have access to this business. Ask the owner to check your invitation." (fr: "Vous n'avez pas accès à ce commerce…"). You do NOT see "Your session has expired". |
 | RESET | R2. |
 
-### SES-05: Opening the scanner with no connection [EDGE, known gap]
+### SES-05: Opening the scanner with no connection [CORE]
 
 | Field | Content |
 |---|---|
-| WHY | Records today's behavior for the offline scanner work. With no network and an expired access token, supabase-js reports no session even though the refresh token is still stored, so the app shows the welcome screen. The fix belongs to the offline scanner, not to STA-497. |
+| WHY | With no network and an expired access token, supabase-js retries the refresh for about 30 seconds and reports no session, although the refresh token is still stored. The scanner now opens on the shops the phone remembered from the employee's last online load (up to 7 days old), so a shop whose connection is down can still reach the camera. |
 | DEPENDS | SES-01 (a signed-in session exists) |
 | ACCOUNT | `lea@patoune.seed.stampeo.app` |
-| STEPS | 1. With R1 still applied, sign in as Léa, then background the app for 6 minutes (longer than the token). 2. Turn on airplane mode. 3. Kill and relaunch the app. 4. Note what you see. 5. Turn airplane mode off and kill and relaunch again. |
-| EXPECT | Known gap: step 4 shows the welcome screen. After step 5 the app opens signed in on Patoune's lobby without typing a password (the stored session survived). You do NOT see the scanner asking for a password at step 5. |
+| STEPS | 1. With R1 still applied, sign in as Léa and open Patoune's lobby (this online load is what the phone remembers). 2. Background the app for 6 minutes (longer than the token). 3. Turn on airplane mode. 4. Kill and relaunch the app and time how long it takes to reach a screen. 5. Open the camera. 6. Turn airplane mode off and wait up to 30 seconds without touching the app. 7. Kill and relaunch the app. |
+| EXPECT | Step 4: Patoune's lobby within a few seconds, not a spinner for half a minute and not the welcome screen. Step 5: the camera opens. Step 6: nothing visible happens: no sign-in screen, no error, the app stays where it is (it has quietly refreshed the session in the background). Step 7: the app opens signed in on Patoune's lobby without a password. At no step do you see a raw code such as `NETWORK_UNREACHABLE`. |
 | RESET | Set the JWT expiry back to 3600 (R1). |
 
 ### SES-06: Signing out with no connection still signs out of the phone [CORE]
@@ -125,6 +125,17 @@ Run SES-01 first. If it fails, the main fix did not work and the rest of the pas
 | EXPECT | Step 3 lands on the welcome screen. After step 6 the app is still on the welcome screen, signed out. You do NOT see Patoune's lobby or Léa's name anywhere. |
 | RESET | None. |
 
+### SES-07: Updating the app keeps an employee signed in [CORE]
+
+| Field | Content |
+|---|---|
+| WHY | The key that encrypts the saved session moves to the iOS keychain class "after first unlock" (so a background run on a locked phone can read it). A wrong move would read as "no session" and sign every employee out on update, with no error. |
+| DEPENDS | none |
+| ACCOUNT | `lea@patoune.seed.stampeo.app` |
+| STEPS | 1. On an iPhone, install the previous store build and sign in as Léa; open Patoune's lobby. 2. Install this build over it without deleting the app. 3. Open it. 4. Kill the app and open it again. 5. Repeat 1 to 4 on an Android phone. |
+| EXPECT | Step 3 and step 4: the app opens on Patoune's lobby with no sign-in screen. Same on Android. |
+| RESET | None. |
+
 ---
 
 ## Execution rules (for the testing agent)
@@ -132,7 +143,7 @@ Run SES-01 first. If it fails, the main fix did not work and the rest of the pas
 1. **Order.** Setup first. Then SES-01, then the rest; SES-03 and SES-04 can run on a second device while SES-01 waits. Keep R1 applied until SES-05 is done, then restore 3600 once.
 2. **On BLOCKER failure:** write a failure report and stop: the main fix did not work.
 3. **On CORE failure:** write a failure report, skip only its dependents, continue the run.
-4. **On EDGE failure:** write a failure report, continue. SES-05 step 4 showing the welcome screen is the expected result, not a failure.
+4. **On EDGE failure:** write a failure report, continue.
 5. **On ambiguity:** consult WHY. If still ambiguous, report it as AMBIGUOUS with what you saw, so the runbook gets fixed.
 6. **After any failure:** run the case's RESET before retrying or moving on.
 7. **Reporting:** one failure report per failed case, using failure-report-template.md, filed in `docs/features/STA-497/failure-reports/` and as a comment on STA-497. Reference cases only by ID.
