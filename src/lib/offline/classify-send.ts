@@ -29,6 +29,7 @@ const NOT_ADDED_BY_CODE: Record<string, NotAddedReason> = {
   EARNING_CAP_REACHED: "limit_reached",
   CLIENT_KEY_CONFLICT: "key_conflict",
   AMOUNT_REQUIRED: "program_changed",
+  PROGRAM_TYPE_CHANGED: "program_changed",
 };
 
 const RETRY_BY_CODE: Record<string, RetryNote> = {

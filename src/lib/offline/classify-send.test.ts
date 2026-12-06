@@ -18,6 +18,7 @@ describe("what a send answer means for a waiting scan", () => {
     ["scan too old", refused(422, "SCAN_TOO_OLD"), { kind: "not_added", reason: "too_old" }],
     ["scan time invalid", refused(422, "SCANNED_AT_INVALID"), { kind: "not_added", reason: "time_invalid" }],
     ["program switched to points", refused(400, "AMOUNT_REQUIRED"), { kind: "not_added", reason: "program_changed" }],
+    ["program switched to stamps", refused(422, "PROGRAM_TYPE_CHANGED"), { kind: "not_added", reason: "program_changed" }],
     ["location required", refused(400, "LOCATION_REQUIRED"), { kind: "not_added", reason: "location_not_allowed" }],
     ["location not permitted", refused(403, "LOCATION_NOT_PERMITTED"), { kind: "not_added", reason: "location_not_allowed" }],
     ["location not found", refused(404, "LOCATION_NOT_FOUND"), { kind: "not_added", reason: "location_not_allowed" }],
