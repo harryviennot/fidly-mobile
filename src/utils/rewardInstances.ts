@@ -73,8 +73,12 @@ export function expiresSoon(reward: BankedReward, now: Date = new Date()): boole
 }
 
 /** The `heldRewards` string that names where a held reward came from, or null for none. */
-export function heldRewardTag(reward: BankedReward): "heldRewards.gift" | null {
-  return reward.source === "level_gift" ? "heldRewards.gift" : null;
+export function heldRewardTag(
+  reward: BankedReward
+): "heldRewards.gift" | "heldRewards.birthday" | null {
+  if (reward.source === "level_gift") return "heldRewards.gift";
+  if (reward.source === "birthday") return "heldRewards.birthday";
+  return null;
 }
 
 export interface HeldRowState {
