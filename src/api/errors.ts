@@ -16,19 +16,39 @@ export class ApiError extends Error {
   readonly code?: string;
   readonly status: number;
   readonly detail?: Record<string, unknown>;
+  /** How long the server asked callers to wait (`Retry-After`), when it said. */
+  readonly retryAfterMs?: number;
 
   constructor(
     message: string,
     status: number,
     code?: string,
     detail?: Record<string, unknown>,
+    retryAfterMs?: number,
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.detail = detail;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+/**
+ * A `Retry-After` header as milliseconds: delta-seconds or an HTTP date.
+ * Anything else (absent, empty, negative, unparseable) is undefined.
+ */
+export function parseRetryAfter(
+  header: string | null | undefined,
+  now: number = Date.now(),
+): number | undefined {
+  const value = header?.trim();
+  if (!value) return undefined;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  if (/^-/.test(value)) return undefined;
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - now);
 }
 
 /**
@@ -56,11 +76,13 @@ export function toApiError(
   body: unknown,
   status: number,
   fallback: string,
+  retryAfter?: string | null,
 ): ApiError {
   const detail = (body as { detail?: unknown } | null | undefined)?.detail;
+  const retryAfterMs = parseRetryAfter(retryAfter);
 
   if (typeof detail === "string" && detail.length > 0) {
-    return new ApiError(detail, status);
+    return new ApiError(detail, status, undefined, undefined, retryAfterMs);
   }
 
   if (detail && typeof detail === "object") {
@@ -70,8 +92,8 @@ export function toApiError(
       typeof d.message === "string" && d.message.length > 0
         ? d.message
         : (code ?? fallback);
-    return new ApiError(message, status, code, d);
+    return new ApiError(message, status, code, d, retryAfterMs);
   }
 
-  return new ApiError(fallback, status);
+  return new ApiError(fallback, status, undefined, undefined, retryAfterMs);
 }

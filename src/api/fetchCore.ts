@@ -107,6 +107,16 @@ async function parseBody(response: Response): Promise<unknown> {
   return response.json().catch(() => ({}));
 }
 
+/** The error for a refused response, carrying the server's `Retry-After`. */
+async function refusal(response: Response, fallback: string) {
+  return toApiError(
+    await parseBody(response),
+    response.status,
+    fallback,
+    response.headers?.get?.("Retry-After")
+  );
+}
+
 export async function requestWithAuthRetry<T>(
   endpoint: string,
   options: RequestInit,
@@ -137,7 +147,7 @@ export async function requestWithAuthRetry<T>(
     const { data, error } = refreshed;
     if (error || !data.session) {
       console.warn(`[API] session refresh failed: ${error?.message || "no session"}`);
-      throw toApiError(await parseBody(response), response.status, "Not authenticated");
+      throw await refusal(response, "Not authenticated");
     }
     console.log(`[API] session refreshed, retrying ${redactPath(endpoint)}`);
 
@@ -163,13 +173,13 @@ export async function requestWithAuthRetry<T>(
     );
 
     if (!retry.ok) {
-      throw toApiError(await parseBody(retry), retry.status, `API error: ${retry.status}`);
+      throw await refusal(retry, `API error: ${retry.status}`);
     }
     return retry.json() as Promise<T>;
   }
 
   if (!response.ok) {
-    throw toApiError(await parseBody(response), response.status, `API error: ${response.status}`);
+    throw await refusal(response, `API error: ${response.status}`);
   }
 
   return response.json() as Promise<T>;

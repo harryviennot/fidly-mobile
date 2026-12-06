@@ -304,3 +304,43 @@ describe("error bodies", () => {
     expect(errorCode(err)).toBe("CLIENT_KEY_CONFLICT");
   });
 });
+
+describe("a rate-limited request", () => {
+  it("carries the server's Retry-After on the error", async () => {
+    const limited = {
+      status: 429,
+      ok: false,
+      headers: new Headers({ "Retry-After": "17" }),
+      json: async () => ({ detail: "Too many requests" }),
+    } as unknown as Response;
+    const { fetchImpl } = recorder([limited]);
+
+    const err = await requestWithAuthRetry("/x", {}, deps({ fetchImpl })).catch((e) => e);
+
+    expect(errorStatus(err)).toBe(429);
+    expect((err as { retryAfterMs?: number }).retryAfterMs).toBe(17_000);
+  });
+
+  it("still raises a 429 that came without the header", async () => {
+    const { fetchImpl } = recorder([jsonResponse(429, { detail: "Too many requests" })]);
+
+    const err = await requestWithAuthRetry("/x", {}, deps({ fetchImpl })).catch((e) => e);
+
+    expect(errorStatus(err)).toBe(429);
+    expect((err as { retryAfterMs?: number }).retryAfterMs).toBeUndefined();
+  });
+
+  it("carries it when the 429 comes after the 401 refresh", async () => {
+    const limited = {
+      status: 429,
+      ok: false,
+      headers: new Headers({ "Retry-After": "3" }),
+      json: async () => ({}),
+    } as unknown as Response;
+    const { fetchImpl } = recorder([jsonResponse(401, {}), limited]);
+
+    const err = await requestWithAuthRetry("/x", {}, deps({ fetchImpl })).catch((e) => e);
+
+    expect((err as { retryAfterMs?: number }).retryAfterMs).toBe(3_000);
+  });
+});
