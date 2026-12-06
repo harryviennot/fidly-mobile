@@ -3,8 +3,10 @@
  * `api/transport-invariants.test.ts`.
  *
  * The queue, classifier, send loop and schedules must stay loadable under
- * `bun test`, which cannot parse react-native. `send-request.ts` is the one
- * module that touches the API client, so it is the one pinned by source.
+ * `bun test`, which cannot parse react-native. The few modules that touch the
+ * API client or a native module are listed in `NATIVE_FILES`; their logic lives
+ * in a pure module next to them, and the wiring is pinned by source (this file
+ * for the sender, `components/offline/offline-wiring-invariants.test.ts` for the rest).
  */
 
 import { describe, expect, test } from "bun:test";
@@ -14,8 +16,11 @@ import { join } from "node:path";
 const DIR = import.meta.dir;
 const read = (file: string) => readFileSync(join(DIR, file), "utf8");
 
+/** The modules allowed to import the API client or a native module. */
+const NATIVE_FILES = ["send-request.ts", "phone-queue.ts", "reminders.ts", "background-task.ts"];
+
 const LOGIC_FILES = readdirSync(DIR).filter(
-  (file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && file !== "send-request.ts",
+  (file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !NATIVE_FILES.includes(file),
 );
 
 describe("the offline logic modules", () => {

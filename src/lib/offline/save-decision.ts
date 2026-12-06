@@ -1,0 +1,69 @@
+import { NETWORK_UNREACHABLE, REQUEST_TIMEOUT } from "../../api/errors";
+import { errorCode } from "../../utils/apiErrors";
+import type { MutationFailure } from "../../utils/apiErrors";
+import type { ReconcileVerdict } from "../../utils/scanRecovery";
+import type { NewQueuedScan } from "./types";
+
+/**
+ * What a failed counter request means for the offline queue.
+ *
+ * - `save`: the request never left the phone, so the scan is saved at once.
+ * - `offer`: it was sent, never answered, and the follow-up read failed too, so
+ *   the screen offers "Save for later" (safe: the same key answers as a replay).
+ * - `never`: the server answered, or we know what happened, or it is a redeem.
+ */
+export type OfflineSaveDecision = "save" | "offer" | "never";
+
+export function offlineSaveDecision(input: {
+  action: "stamp" | "points" | "redeem";
+  failure: MutationFailure;
+  /** What the follow-up read found, for a timed-out request. */
+  verdict?: ReconcileVerdict;
+  /** The manager waived the earning limit for this scan, which nobody can do offline. */
+  capOverride?: boolean;
+}): OfflineSaveDecision {
+  // A reward is handed over only against the customer's live balance.
+  if (input.action === "redeem") return "never";
+  if (input.capOverride) return "never";
+  if (input.failure === "offline") return "save";
+  if (input.failure === "timeout" && input.verdict === "unknown") return "offer";
+  return "never";
+}
+
+/**
+ * Whether a scanned card opens the offline screen: the phone has no connection,
+ * or loading the customer never reached the server or went unanswered.
+ */
+export function opensOfflineScreen(input: { online: boolean; loadError: unknown }): boolean {
+  if (!input.online) return true;
+  const code = input.loadError ? errorCode(input.loadError) : undefined;
+  return code === NETWORK_UNREACHABLE || code === REQUEST_TIMEOUT;
+}
+
+/** The request a flow just sent: what the queue needs to send it again later. */
+export interface ScanAttempt {
+  action: "stamp" | "points";
+  /** The key the request was sent under (from the screen's ledger). */
+  clientKey: string;
+  businessId: string;
+  qrId: string;
+  locationId?: string | null;
+  quantity?: number;
+  amount?: number;
+  /** When the employee pressed the button, epoch milliseconds. */
+  startedAt: number;
+}
+
+/** The scan to save for an attempt that could not be sent, without its employee. */
+export function newScanFromAttempt(attempt: ScanAttempt): Omit<NewQueuedScan, "userId"> {
+  return {
+    clientKey: attempt.clientKey,
+    businessId: attempt.businessId,
+    qrId: attempt.qrId,
+    action: attempt.action,
+    ...(attempt.action === "stamp" && attempt.quantity != null ? { quantity: attempt.quantity } : {}),
+    ...(attempt.action === "points" && attempt.amount != null ? { amount: attempt.amount } : {}),
+    ...(attempt.locationId ? { locationId: attempt.locationId } : {}),
+    scannedAt: new Date(attempt.startedAt).toISOString(),
+  };
+}
