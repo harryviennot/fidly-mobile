@@ -145,6 +145,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       }
     ],
     "expo-web-browser",
+    // Adds the iOS "processing" background mode and the BGTask identifier the background send needs.
+    "expo-background-task",
     [
       // AppCheckCore (pulled in via GoogleSignIn) became a Swift pod and now requires
       // its GoogleUtilities/RecaptchaInterop deps to emit module maps, otherwise CocoaPods
