@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useBusiness } from "@/contexts/business-context";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useAlert } from "@/contexts/alert-context";
+import { useOfflineQueue } from "@/contexts/offline-queue-context";
 import { CaretRight, PlusIcon } from "phosphor-react-native";
 import { BusinessCardSkeleton } from "@/components/skeleton";
 import { BusinessChip } from "@/components/BusinessChip";
@@ -80,10 +81,16 @@ export default function BusinessesScreen() {
   const { memberships, loading, error, selectBusiness, refreshMemberships } =
     useBusiness();
   const signOutToWelcome = useSignOut();
+  const { waitingCount } = useOfflineQueue();
   const { alert } = useAlert();
   const [joinSheetOpen, setJoinSheetOpen] = useState(false);
 
   const handleSignOut = () => {
+    // Scans waiting on the phone get their own question; asking twice is noise.
+    if (waitingCount > 0) {
+      signOutToWelcome();
+      return;
+    }
     alert(
       tCommon("signOutConfirmTitle"),
       tCommon("signOutConfirmMessage"),

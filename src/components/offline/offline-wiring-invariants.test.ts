@@ -158,7 +158,11 @@ describe("the queue provider", () => {
   });
 
   test("keeps the queue key where a background run on a locked phone can read it", () => {
-    expect(PHONE_QUEUE).toContain("keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK");
+    // The shared store keeps its keys in the after-first-unlock keychain service;
+    // a second store over plain SecureStore would land them in the default class.
+    expect(PHONE_QUEUE).toContain('from "../auth/native-encrypted-store"');
+    expect(PHONE_QUEUE).toContain("storage: nativeEncryptedStore");
+    expect(PHONE_QUEUE).not.toMatch(/createEncryptedStore|expo-secure-store/);
   });
 });
 
