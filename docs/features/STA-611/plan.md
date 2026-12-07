@@ -198,5 +198,9 @@ release order: backend to prod first, then scanner 2.4.0 through the stores.
 
 ## Docs decision
 
-Best guess: yes. New help page "Scan without a connection", STA-574 page fixed, staff emails
-(STA-544 copy), showcase pricing "soon" → included, llms.txt, all after the store build is live.
+Phase 7, 2026-12-07. Behaviour changed: yes (scanning offline). New option: yes (turn on
+reminders). Copy changed: yes (new offline strings). Pricing or gating: no (every plan, as the
+pricing page already says). So the stampeo-help-docs skill runs, but at release: the help page
+"Scan without a connection", the STA-574 fix, the staff email copy (STA-544 now says it needs a
+connection), showcase pricing "soon" → included and `llms.txt` all wait until scanner 2.4.0 is
+live in both stores, tracked as a follow-up issue. Nothing is documented before then.
