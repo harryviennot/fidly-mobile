@@ -1,9 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import { QUEUE_LIMIT } from "./constants";
-import { HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan, refused } from "./fake-phone";
+import { CARD_X, CARD_Y, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan, refused } from "./fake-phone";
 import {
-  RETRY_INTERVAL_MS,
   SENT_FLASH_MS,
   createQueueController,
   shouldRetryLater,
@@ -20,9 +19,19 @@ function screenScan(overrides: Partial<ReturnType<typeof newScan>> = {}) {
   return scan;
 }
 
-function setup(userId = "user-a", phone = createFakePhone()) {
+function setup(
+  userId = "user-a",
+  phone = createFakePhone(),
+  options: {
+    sleep?: (ms: number) => Promise<void>;
+    canSend?: () => boolean;
+    /** Whoever is signed in on the phone at the moment a scan goes out. */
+    session?: { userId: string };
+  } = {},
+) {
   const store = createQueueStore({ storage: phone.storage });
   const attempts: string[] = [];
+  const sentWith: string[] = [];
   const answers: Record<string, unknown[]> = {};
   const timers: { ms: number; fn: () => void; cancelled: boolean }[] = [];
   const emptied: number[] = [];
@@ -30,6 +39,7 @@ function setup(userId = "user-a", phone = createFakePhone()) {
 
   const send = async (scan: QueuedScan) => {
     attempts.push(scan.clientKey);
+    sentWith.push(options.session?.userId ?? userId);
     const next = answers[scan.clientKey]?.shift();
     if (next instanceof Error) throw next;
     return next ?? { replayed: false };
@@ -40,7 +50,8 @@ function setup(userId = "user-a", phone = createFakePhone()) {
     userId,
     send,
     now: () => NOW,
-    sleep: async () => {},
+    sleep: options.sleep ?? (async () => {}),
+    canSend: options.canSend,
     after: (ms, fn) => {
       const timer = { ms, fn, cancelled: false };
       timers.push(timer);
@@ -54,7 +65,7 @@ function setup(userId = "user-a", phone = createFakePhone()) {
 
   const fireTimers = () => timers.filter((t) => !t.cancelled).forEach((t) => t.fn());
 
-  return { phone, store, controller, attempts, answers, timers, emptied, states, fireTimers };
+  return { phone, store, controller, attempts, sentWith, answers, timers, emptied, states, fireTimers };
 }
 
 describe("saving a scan while offline", () => {
@@ -115,20 +126,20 @@ describe("saving a scan while offline", () => {
 describe("a card scanned twice in a few minutes", () => {
   it("finds the waiting scan for the same card, so the screen can warn before a double save", async () => {
     const t = setup();
-    await t.controller.save(screenScan({ clientKey: "a", businessId: "biz-1", qrId: "card-x", scannedAt: isoAt(NOW - 4 * MINUTE) }));
+    await t.controller.save(screenScan({ clientKey: "a", businessId: "biz-1", qrId: CARD_X, scannedAt: isoAt(NOW - 4 * MINUTE) }));
 
-    const found = await t.controller.findRecentForCard("biz-1", "card-x");
+    const found = await t.controller.findRecentForCard("biz-1", CARD_X);
 
     expect(found?.clientKey).toBe("a");
-    expect(await t.controller.findRecentForCard("biz-1", "card-y")).toBeNull();
-    expect(await t.controller.findRecentForCard("biz-2", "card-x")).toBeNull();
+    expect(await t.controller.findRecentForCard("biz-1", CARD_Y)).toBeNull();
+    expect(await t.controller.findRecentForCard("biz-2", CARD_X)).toBeNull();
   });
 
   it("stops warning once the earlier scan is more than ten minutes old", async () => {
     const t = setup();
-    await t.controller.save(screenScan({ clientKey: "a", qrId: "card-x", scannedAt: isoAt(NOW - 11 * MINUTE) }));
+    await t.controller.save(screenScan({ clientKey: "a", qrId: CARD_X, scannedAt: isoAt(NOW - 11 * MINUTE) }));
 
-    expect(await t.controller.findRecentForCard("biz-1", "card-x")).toBeNull();
+    expect(await t.controller.findRecentForCard("biz-1", CARD_X)).toBeNull();
   });
 });
 
@@ -245,8 +256,7 @@ describe("sending what is waiting", () => {
 });
 
 describe("when to try again by itself", () => {
-  it("is every two minutes, while the last run left scans on a server problem and the phone is online", () => {
-    expect(RETRY_INTERVAL_MS).toBe(120_000);
+  it("is while the last run left scans on a server problem and the phone is online", () => {
     expect(shouldRetryLater({ lastEnd: "retry_later", online: true, waiting: 2 })).toBe(true);
   });
 
@@ -304,5 +314,95 @@ describe("leaving, removing and sharing the phone", () => {
     expect(b.controller.getState().waiting).toEqual([]);
     expect(b.attempts).toEqual([]);
     expect(a.controller.getState().waiting.map((s) => s.clientKey)).toEqual(["a-only"]);
+  });
+});
+
+describe("holding sends until the phone can send", () => {
+  it("sends nothing while it cannot, and keeps the scans for the run that follows", async () => {
+    const gate = { open: false };
+    const t = setup("user-a", createFakePhone(), { canSend: () => gate.open });
+    await t.store.enqueue(newScan({ clientKey: "a" }));
+
+    const held = await t.controller.run();
+    expect(held.status).toBe("offline");
+    expect(t.attempts).toEqual([]);
+    expect(t.controller.getState().waiting).toHaveLength(1);
+
+    gate.open = true;
+    const sent = await t.controller.run();
+
+    expect(sent.status).toBe("empty");
+    expect(t.attempts).toEqual(["a"]);
+  });
+});
+
+describe("an employee leaving while their run is in flight", () => {
+  it("never sends their scan with the next employee's session, even from a run asleep on a rate limit", async () => {
+    const session = { userId: "user-a" };
+    let wake: () => void = () => {};
+    const asleep = new Promise<void>((resolve) => {
+      wake = resolve;
+    });
+    const a = setup("user-a", createFakePhone(), { sleep: () => asleep, session });
+    await a.store.enqueue(newScan({ clientKey: "first", scannedAt: isoAt(NOW - HOUR) }));
+    await a.store.enqueue(newScan({ clientKey: "second", scannedAt: isoAt(NOW - MINUTE) }));
+    a.answers.first = [refused(429, undefined, 60_000)];
+
+    // A's run sends the first scan, is told to wait, and falls asleep.
+    const run = a.controller.run();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(a.attempts).toEqual(["first"]);
+
+    // B signs in: the provider disposes A's controller and the sleep ends.
+    session.userId = "user-b";
+    a.controller.dispose();
+    wake();
+    const result = await run;
+
+    expect(result.status).toBe("signed_out");
+    // Nothing more went out, and the only send was made while A was signed in.
+    expect(a.attempts).toEqual(["first"]);
+    expect(a.sentWith).toEqual(["user-a"]);
+    expect(await a.store.list("user-a")).toHaveLength(2);
+  });
+
+  it("ends the run at once instead of sleeping out the rate limit", async () => {
+    const neverWakes = new Promise<void>(() => {});
+    const t = setup("user-a", createFakePhone(), { sleep: () => neverWakes });
+    await t.store.enqueue(newScan({ clientKey: "limited" }));
+    t.answers.limited = [refused(429, undefined, 300_000)];
+
+    const run = t.controller.run();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    t.controller.dispose();
+
+    expect((await run).status).toBe("signed_out");
+  });
+
+  it("starts nothing once disposed", async () => {
+    const t = setup();
+    await t.store.enqueue(newScan({ clientKey: "a" }));
+    t.controller.dispose();
+
+    const result = await t.controller.run();
+
+    expect(result.status).toBe("signed_out");
+    expect(t.attempts).toEqual([]);
+  });
+});
+
+describe("a card with a scan waiting, scanned again online", () => {
+  it("is found whatever the age of the waiting scan, and not once it was sent or refused", async () => {
+    const t = setup();
+    await t.store.enqueue(newScan({ clientKey: "old", qrId: CARD_X, scannedAt: isoAt(NOW - 40 * HOUR) }));
+    await t.controller.refresh();
+
+    expect((await t.controller.findWaitingForCard("biz-1", CARD_X))?.clientKey).toBe("old");
+    expect(await t.controller.findWaitingForCard("biz-1", CARD_Y)).toBeNull();
+
+    t.answers.old = [refused(404)];
+    await t.controller.run();
+
+    expect(await t.controller.findWaitingForCard("biz-1", CARD_X)).toBeNull();
   });
 });

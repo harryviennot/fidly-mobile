@@ -4,7 +4,8 @@
  *
  * It expires scans past seven days first, then follows `classifySend` for each
  * answer. It looks at `isScanActive()` before every scan and stops (the queue
- * keeps its place) while a scan screen is open. One lock covers the whole
+ * keeps its place) while a scan screen is open, and at `isOwnerSignedIn()` so a
+ * scan is never sent with another employee's session. One lock covers the whole
  * process, so a foreground run and a background-task run started together
  * cannot both send: the second returns `busy` at once.
  */
@@ -32,6 +33,8 @@ export interface DrainDeps {
   send: (scan: QueuedScan) => Promise<unknown>;
   /** True while a scan screen is open; checked before every scan. */
   isScanActive: () => boolean;
+  /** True while the employee who owns this queue is the one signed in; checked before every scan. */
+  isOwnerSignedIn: () => boolean | Promise<boolean>;
   /** Epoch milliseconds. */
   now: () => number;
   sleep: (ms: number) => Promise<void>;
@@ -45,8 +48,9 @@ export interface DrainDeps {
  * - `scan_active`: stopped for a scan screen; run again when it closes.
  * - `offline`: no connection; run again when it returns.
  * - `retry_later`: something is waiting on a server, session, rate-limit or storage problem.
+ * - `signed_out`: the queue's owner is no longer the signed-in employee; nothing more is sent.
  */
-export type DrainEnd = "empty" | "scan_active" | "offline" | "retry_later";
+export type DrainEnd = "empty" | "scan_active" | "offline" | "retry_later" | "signed_out";
 
 export interface DrainSummary {
   status: DrainEnd;
@@ -75,7 +79,7 @@ export async function drain(deps: DrainDeps): Promise<DrainResult> {
 }
 
 async function sendWaiting(
-  { store, userId, send, isScanActive, now, sleep, onProgress, maxPauseMs = MAX_PAUSE_MS }: DrainDeps,
+  { store, userId, send, isScanActive, isOwnerSignedIn, now, sleep, onProgress, maxPauseMs = MAX_PAUSE_MS }: DrainDeps,
   counts: { sent: number; notAdded: number; remaining: number },
 ): Promise<DrainEnd> {
   const expired = await store.expire(userId, now());
@@ -102,6 +106,7 @@ async function sendWaiting(
     const next = waiting.find((scan) => !skippedBusinesses.has(scan.businessId));
     if (!next) return waiting.length === 0 ? "empty" : "retry_later";
     if (isScanActive()) return "scan_active";
+    if (!(await isOwnerSignedIn())) return "signed_out";
 
     if (!started) {
       started = true;

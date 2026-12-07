@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { DAY, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan } from "./fake-phone";
+import { CARD_X, CARD_Y, DAY, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan } from "./fake-phone";
 import { OfflineQueueError, createQueueStore, queueStorageKey, type QueueStorageEvent } from "./queue-store";
 import { QUEUE_LIMIT } from "./constants";
 import { serializeQueue } from "./queue-format";
@@ -28,14 +28,14 @@ async function openQueueHolding(count: number) {
 describe("saving a scan", () => {
   it("keeps the scan, readable after the app restarts", async () => {
     const { store, storage } = openQueue();
-    await store.enqueue(newScan({ clientKey: "k1", qrId: "card-9", quantity: 3, locationId: "loc-1" }));
+    await store.enqueue(newScan({ clientKey: "k1", qrId: CARD_X, quantity: 3, locationId: "loc-1" }));
 
     const reopened = createQueueStore({ storage });
     const [scan] = await reopened.list("user-a");
 
     expect(scan).toMatchObject({
       clientKey: "k1",
-      qrId: "card-9",
+      qrId: CARD_X,
       quantity: 3,
       locationId: "loc-1",
       status: "waiting",
@@ -50,6 +50,19 @@ describe("saving a scan", () => {
     const stored = [...dataItems.values()].join("");
     expect(stored).not.toContain("11111111-2222-3333-4444-555555555555");
   });
+
+  it.each(["card-1", "", "../../admin", "11111111-2222-3333-4444-55555555555", "x".repeat(200)])(
+    "refuses a card id that is not a card id: %p",
+    async (qrId) => {
+      const { store } = openQueue();
+
+      const refusal = await store.enqueue(newScan({ qrId })).catch((e) => e);
+
+      expect(refusal).toBeInstanceOf(OfflineQueueError);
+      expect(refusal.code).toBe("INVALID_SCAN");
+      expect(await store.list("user-a")).toEqual([]);
+    },
+  );
 
   it("counts a scan saved twice with the same key once", async () => {
     // A timed-out scan saved for later, then saved again by a second tap.
@@ -227,31 +240,31 @@ describe("the same card twice in a row", () => {
   it("finds a waiting scan for that card from the last ten minutes", async () => {
     const { store } = openQueue();
     await store.enqueue(
-      newScan({ clientKey: "recent", businessId: "biz-1", qrId: "card-x", scannedAt: isoAt(NOW - 9 * MINUTE) }),
+      newScan({ clientKey: "recent", businessId: "biz-1", qrId: CARD_X, scannedAt: isoAt(NOW - 9 * MINUTE) }),
     );
 
-    const found = await store.findRecentForCard("user-a", "biz-1", "card-x", NOW);
+    const found = await store.findRecentForCard("user-a", "biz-1", CARD_X, NOW);
 
     expect(found?.clientKey).toBe("recent");
   });
 
   it.each([
     ["older than ten minutes", { scannedAt: isoAt(NOW - 11 * MINUTE) }],
-    ["another card", { qrId: "card-y" }],
+    ["another card", { qrId: CARD_Y }],
     ["the same id at another business", { businessId: "biz-2" }],
   ])("does not find a scan that is %s", async (_label, overrides) => {
     const { store } = openQueue();
-    await store.enqueue(newScan({ businessId: "biz-1", qrId: "card-x", scannedAt: isoAt(NOW - MINUTE), ...overrides }));
+    await store.enqueue(newScan({ businessId: "biz-1", qrId: CARD_X, scannedAt: isoAt(NOW - MINUTE), ...overrides }));
 
-    expect(await store.findRecentForCard("user-a", "biz-1", "card-x", NOW)).toBeNull();
+    expect(await store.findRecentForCard("user-a", "biz-1", CARD_X, NOW)).toBeNull();
   });
 
   it("does not warn about a scan that was not added", async () => {
     const { store } = openQueue();
-    await store.enqueue(newScan({ clientKey: "k1", qrId: "card-x", scannedAt: isoAt(NOW - MINUTE) }));
+    await store.enqueue(newScan({ clientKey: "k1", qrId: CARD_X, scannedAt: isoAt(NOW - MINUTE) }));
     await store.markNotAdded("user-a", "k1", "limit_reached");
 
-    expect(await store.findRecentForCard("user-a", "biz-1", "card-x", NOW)).toBeNull();
+    expect(await store.findRecentForCard("user-a", "biz-1", CARD_X, NOW)).toBeNull();
   });
 });
 
@@ -318,7 +331,7 @@ describe("storage that cannot be read", () => {
       clientKey: "good",
       userId: "user-a",
       businessId: "biz-1",
-      qrId: "c1",
+      qrId: CARD_X,
       action: "stamp",
       scannedAt: isoAt(NOW),
       status: "waiting",
@@ -326,6 +339,37 @@ describe("storage that cannot be read", () => {
     };
     const memory = new Map<string, string>([
       [queueStorageKey("user-a"), JSON.stringify({ v: 1, scans: [good, { clientKey: "", qrId: 5 }] })],
+    ]);
+    const store = createQueueStore({
+      storage: {
+        getItem: async (k) => memory.get(k) ?? null,
+        setItem: async (k, v) => void memory.set(k, v),
+        removeItem: async (k) => void memory.delete(k),
+      },
+      report: (e) => events.push(e),
+    });
+
+    expect((await store.list("user-a")).map((s) => s.clientKey)).toEqual(["good"]);
+    expect(events).toMatchObject([{ kind: "corrupt", dropped: 1 }]);
+  });
+
+  it("drops a stored scan whose card id is not a card id, and reports it", async () => {
+    const events: QueueStorageEvent[] = [];
+    const entry = (clientKey: string, qrId: string) => ({
+      clientKey,
+      userId: "user-a",
+      businessId: "biz-1",
+      qrId,
+      action: "stamp",
+      scannedAt: isoAt(NOW),
+      status: "waiting",
+      attempts: 0,
+    });
+    const memory = new Map<string, string>([
+      [
+        queueStorageKey("user-a"),
+        JSON.stringify({ v: 1, scans: [entry("good", CARD_X), entry("bad", "../../admin/users")] }),
+      ],
     ]);
     const store = createQueueStore({
       storage: {

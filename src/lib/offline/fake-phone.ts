@@ -54,6 +54,15 @@ export function createFakePhone() {
 
 let sequence = 0;
 
+/** A card id as a scanned QR carries it: a UUID, numbered so tests can tell cards apart. */
+export function cardId(n: number): string {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+}
+
+/** Two fixed cards for tests that need "the same card" and "another card". */
+export const CARD_X = cardId(9001);
+export const CARD_Y = cardId(9002);
+
 /** A stamp scan for employee `user-a` at `biz-1`, saved at `NOW` unless said otherwise. */
 export function newScan(overrides: Partial<NewQueuedScan> = {}): NewQueuedScan {
   sequence += 1;
@@ -61,7 +70,7 @@ export function newScan(overrides: Partial<NewQueuedScan> = {}): NewQueuedScan {
     clientKey: `key-${sequence}`,
     userId: "user-a",
     businessId: "biz-1",
-    qrId: `card-${sequence}`,
+    qrId: cardId(sequence),
     action: "stamp",
     scannedAt: isoAt(NOW),
     ...overrides,

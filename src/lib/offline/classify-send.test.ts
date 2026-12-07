@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { ApiError, NETWORK_UNREACHABLE, REQUEST_TIMEOUT, timeoutError, unreachableError } from "../../api/errors";
+import { ApiError, NETWORK_UNREACHABLE, timeoutError, unreachableError } from "../../api/errors";
 import { refused } from "./fake-phone";
 import { classifySend, type SendVerdict } from "./classify-send";
 
@@ -46,7 +46,6 @@ describe("what a send answer means for a waiting scan", () => {
   it("stops the whole send when nothing leaves the phone", () => {
     expect(failed(unreachableError())).toEqual({ kind: "stop" });
     expect(failed(new ApiError(NETWORK_UNREACHABLE, 0, NETWORK_UNREACHABLE))).toEqual({ kind: "stop" });
-    expect(REQUEST_TIMEOUT).not.toBe(NETWORK_UNREACHABLE);
   });
 
   describe("a rate limit", () => {

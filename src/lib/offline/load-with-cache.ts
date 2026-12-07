@@ -34,7 +34,33 @@ interface Common {
   canRecord?: () => boolean;
 }
 
-export async function loadMemberships({
+/** One answer the phone can fetch, remember and read back. */
+interface Source<T> {
+  offline: boolean;
+  fetch: () => Promise<T>;
+  /** What the phone remembers, or null when it holds no usable answer. */
+  fromCache: () => Promise<T | null>;
+  /** Remembers a fresh answer; best effort. */
+  remember: (data: T) => void;
+}
+
+async function loadWithCache<T>({ offline, fetch, fromCache, remember }: Source<T>): Promise<Loaded<T>> {
+  const cached = async (): Promise<Loaded<T>> => {
+    const data = await fromCache();
+    return data ? { ok: true, data, source: "cache" } : { ok: false, failure: "network" };
+  };
+
+  if (offline) return cached();
+  try {
+    const data = await fetch();
+    remember(data);
+    return { ok: true, data, source: "network" };
+  } catch (error) {
+    return isNetworkFailure(error) ? cached() : { ok: false, failure: "other" };
+  }
+}
+
+export function loadMemberships({
   userId,
   email,
   offline,
@@ -42,25 +68,21 @@ export async function loadMemberships({
   identity,
   canRecord = () => true,
 }: Common & { email?: string | null; fetch: () => Promise<Membership[]> }): Promise<Loaded<Membership[]>> {
-  const fromCache = async (): Promise<Loaded<Membership[]>> => {
-    const cached = await identity.load(userId);
+  return loadWithCache({
+    offline,
+    fetch,
     // An empty remembered list says nothing about the team, so it is no answer.
-    return cached && cached.memberships.length > 0
-      ? { ok: true, data: cached.memberships, source: "cache" }
-      : { ok: false, failure: "network" };
-  };
-
-  if (offline) return fromCache();
-  try {
-    const data = await fetch();
-    if (canRecord()) void identity.recordMemberships({ userId, email }, data);
-    return { ok: true, data, source: "network" };
-  } catch (error) {
-    return isNetworkFailure(error) ? fromCache() : { ok: false, failure: "other" };
-  }
+    fromCache: async () => {
+      const cached = await identity.load(userId);
+      return cached && cached.memberships.length > 0 ? cached.memberships : null;
+    },
+    remember: (data) => {
+      if (canRecord()) void identity.recordMemberships({ userId, email }, data);
+    },
+  });
 }
 
-export async function loadScannableLocations({
+export function loadScannableLocations({
   userId,
   businessId,
   offline,
@@ -71,17 +93,12 @@ export async function loadScannableLocations({
   businessId: string;
   fetch: () => Promise<ScannableLocationsResponse>;
 }): Promise<Loaded<ScannableLocationsResponse>> {
-  const fromCache = async (): Promise<Loaded<ScannableLocationsResponse>> => {
-    const cached = (await identity.load(userId))?.locations[businessId];
-    return cached ? { ok: true, data: cached, source: "cache" } : { ok: false, failure: "network" };
-  };
-
-  if (offline) return fromCache();
-  try {
-    const data = await fetch();
-    if (canRecord()) void identity.recordLocations(userId, businessId, data);
-    return { ok: true, data, source: "network" };
-  } catch (error) {
-    return isNetworkFailure(error) ? fromCache() : { ok: false, failure: "other" };
-  }
+  return loadWithCache({
+    offline,
+    fetch,
+    fromCache: async () => (await identity.load(userId))?.locations[businessId] ?? null,
+    remember: (data) => {
+      if (canRecord()) void identity.recordLocations(userId, businessId, data);
+    },
+  });
 }

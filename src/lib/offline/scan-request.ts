@@ -5,7 +5,8 @@ import type { QueuedScan } from "./types";
  * The live scan request for a saved scan: `POST /stamps/{business}/{card}`
  * with the body the scan screens build, plus `scanned_at`, always under the
  * scan's original `client_key` so a scan that already landed answers as a
- * replay. Never carries `cap_override`: nobody can waive a cap offline.
+ * replay. Never carries `cap_override`: nobody can waive a cap offline. Both
+ * path segments are encoded, so an id from a link cannot reach another route.
  */
 export function buildQueuedScanRequest(scan: QueuedScan): { endpoint: string; init: RequestInit } {
   const common = { locationId: scan.locationId, clientKey: scan.clientKey };
@@ -15,7 +16,7 @@ export function buildQueuedScanRequest(scan: QueuedScan): { endpoint: string; in
       : buildStampBody({ ...common, quantity: scan.quantity });
 
   return {
-    endpoint: `/stamps/${scan.businessId}/${scan.qrId}`,
+    endpoint: `/stamps/${encodeURIComponent(scan.businessId)}/${encodeURIComponent(scan.qrId)}`,
     init: { method: "POST", body: JSON.stringify({ ...base, scanned_at: scan.scannedAt }) },
   };
 }

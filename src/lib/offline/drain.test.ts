@@ -22,7 +22,7 @@ function setup() {
   const seen: QueuedScan[] = [];
   let inFlight = 0;
   let maxInFlight = 0;
-  const flags = { scanOpen: false, afterSend: (_scan: QueuedScan) => {} };
+  const flags = { scanOpen: false, ownerSignedIn: true, afterSend: (_scan: QueuedScan) => {} };
 
   const send = async (scan: QueuedScan) => {
     inFlight += 1;
@@ -43,6 +43,7 @@ function setup() {
       userId: "user-a",
       send,
       isScanActive: () => flags.scanOpen,
+      isOwnerSignedIn: () => flags.ownerSignedIn,
       now: () => NOW,
       sleep: async (ms) => void sleeps.push(ms),
       onProgress: (p) => void progress.push(p),
@@ -54,6 +55,66 @@ function setup() {
 
 const keys = async (store: ReturnType<typeof setup>["store"], userId = "user-a") =>
   (await store.list(userId)).map((s) => s.clientKey);
+
+describe("sending only while the queue's owner is signed in", () => {
+  it("stops before the next scan when another employee has signed in, and sends nothing of the owner's with that session", async () => {
+    const t = setup();
+    await t.store.enqueue(newScan({ clientKey: "first", scannedAt: isoAt(NOW - 2 * HOUR) }));
+    await t.store.enqueue(newScan({ clientKey: "second", scannedAt: isoAt(NOW - HOUR) }));
+    t.flags.afterSend = () => {
+      t.flags.ownerSignedIn = false;
+    };
+
+    const result = await t.run();
+
+    expect(result.status).toBe("signed_out");
+    expect(t.attempts).toEqual(["first"]);
+    expect(await keys(t.store)).toEqual(["second"]);
+  });
+
+  it("checks before the very first scan too", async () => {
+    const t = setup();
+    await t.store.enqueue(newScan({ clientKey: "only" }));
+    t.flags.ownerSignedIn = false;
+
+    const result = await t.run();
+
+    expect(result.status).toBe("signed_out");
+    expect(t.attempts).toEqual([]);
+  });
+
+  it("accepts an answer that takes a moment, such as reading the stored session", async () => {
+    const t = setup();
+    await t.store.enqueue(newScan({ clientKey: "a" }));
+    await t.store.enqueue(newScan({ clientKey: "b", scannedAt: isoAt(NOW + MINUTE) }));
+    let asked = 0;
+
+    const result = await t.run({
+      isOwnerSignedIn: async () => {
+        asked += 1;
+        return asked < 2;
+      },
+    });
+
+    expect(result.status).toBe("signed_out");
+    expect(t.attempts).toEqual(["a"]);
+  });
+
+  it("checks again after waiting out a rate limit", async () => {
+    const t = setup();
+    await t.store.enqueue(newScan({ clientKey: "limited" }));
+    t.answers.limited = [refused(429, undefined, 5_000)];
+
+    const result = await t.run({
+      sleep: async () => {
+        t.flags.ownerSignedIn = false;
+      },
+    });
+
+    expect(result.status).toBe("signed_out");
+    expect(t.attempts).toEqual(["limited"]);
+  });
+});
 
 describe("sending what was saved offline", () => {
   it("removes a scan that timed out and was saved, once the server answers replayed", async () => {

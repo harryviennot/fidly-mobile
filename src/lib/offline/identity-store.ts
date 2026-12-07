@@ -15,7 +15,7 @@ import {
   serializeIdentityCache,
   type OfflineIdentityCache,
 } from "./identity-cache";
-import type { StringStorage } from "./queue-store";
+import { serialized, type StringStorage } from "./storage";
 
 export type IdentityStorageEvent =
   | { kind: "unreadable"; userId: string; error: unknown }
@@ -35,21 +35,6 @@ export interface IdentityStore {
 
 export function identityStorageKey(userId: string): string {
   return `offline-identity.v1.${userId}`;
-}
-
-const chains = new Map<string, Promise<unknown>>();
-
-function serialized<T>(key: string, task: () => Promise<T>): Promise<T> {
-  const run = (chains.get(key) ?? Promise.resolve()).then(task, task);
-  const tail = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  chains.set(key, tail);
-  void tail.then(() => {
-    if (chains.get(key) === tail) chains.delete(key);
-  });
-  return run;
 }
 
 export function createIdentityStore({

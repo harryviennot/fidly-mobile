@@ -13,16 +13,11 @@
  * queue could not be read, so a save never overwrites scans it cannot see.
  */
 
+import { waitingScanForCard } from "./card-scans";
 import { DUPLICATE_WINDOW_MS, MAX_SCAN_AGE_MS, QUEUE_LIMIT } from "./constants";
 import { parseQueue, scanProblem, serializeQueue } from "./queue-format";
+import { serialized, type StringStorage } from "./storage";
 import type { NewQueuedScan, NotAddedReason, QueuedScan, RetryNote } from "./types";
-
-/** Same shape as `createEncryptedStore(...)` and AsyncStorage. */
-export interface StringStorage {
-  getItem: (key: string) => Promise<string | null>;
-  setItem: (key: string, value: string) => Promise<void>;
-  removeItem: (key: string) => Promise<void>;
-}
 
 /** Something wrong with what is on the phone. For logging, never for the screen. */
 export type QueueStorageEvent =
@@ -30,7 +25,7 @@ export type QueueStorageEvent =
   | { kind: "unreadable"; userId: string; error: unknown };
 
 export type OfflineQueueErrorCode =
-  /** 200 scans are already waiting. */
+  /** `QUEUE_LIMIT` scans are already waiting. */
   | "QUEUE_FULL"
   /** The scan is missing something it needs to be sent later. */
   | "INVALID_SCAN"
@@ -70,26 +65,12 @@ export interface QueueStore {
   clear(userId: string): Promise<void>;
   /** A waiting scan for this card saved in the last ten minutes, or null. */
   findRecentForCard(userId: string, businessId: string, qrId: string, now: number): Promise<QueuedScan | null>;
+  /** A waiting scan for this card of any age, or null. */
+  findWaitingForCard(userId: string, businessId: string, qrId: string): Promise<QueuedScan | null>;
 }
 
 export function queueStorageKey(userId: string): string {
   return `offline-scan-queue.v1.${userId}`;
-}
-
-/** Tails of the per-employee operation chains, shared by every store in the process. */
-const chains = new Map<string, Promise<unknown>>();
-
-function serialized<T>(key: string, task: () => Promise<T>): Promise<T> {
-  const run = (chains.get(key) ?? Promise.resolve()).then(task, task);
-  const tail = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  chains.set(key, tail);
-  void tail.then(() => {
-    if (chains.get(key) === tail) chains.delete(key);
-  });
-  return run;
 }
 
 const byScanTime = (a: QueuedScan, b: QueuedScan) => Date.parse(a.scannedAt) - Date.parse(b.scannedAt);
@@ -223,15 +204,11 @@ export function createQueueStore({ storage, report }: QueueStoreDeps): QueueStor
     clear: (userId) => serialized(queueStorageKey(userId), () => storage.removeItem(queueStorageKey(userId))),
 
     async findRecentForCard(userId, businessId, qrId, now) {
-      const scans = await list(userId);
-      const recent = scans.filter(
-        (s) =>
-          s.status === "waiting" &&
-          s.businessId === businessId &&
-          s.qrId === qrId &&
-          now - Date.parse(s.scannedAt) <= DUPLICATE_WINDOW_MS,
-      );
-      return recent.at(-1) ?? null;
+      return waitingScanForCard(await list(userId), { businessId, qrId }, { now, windowMs: DUPLICATE_WINDOW_MS });
+    },
+
+    async findWaitingForCard(userId, businessId, qrId) {
+      return waitingScanForCard(await list(userId), { businessId, qrId });
     },
   };
 }

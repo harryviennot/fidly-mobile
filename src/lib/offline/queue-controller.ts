@@ -42,8 +42,8 @@ export interface QueueControllerDeps {
   sleep: (ms: number) => Promise<void>;
   /** Runs `fn` after `ms`; returns a canceller. */
   after: (ms: number, fn: () => void) => () => void;
-  /** False while the phone has no connection: a run then ends `offline` without trying. */
-  canSend?: () => boolean;
+  /** False while the phone cannot send (no connection, no real session): a run then ends `offline` without trying. */
+  canSend?: () => boolean | Promise<boolean>;
   /** A run finished with nothing left waiting: the reminders are no longer needed. */
   onEmptied?: () => void;
 }
@@ -59,6 +59,8 @@ export interface QueueController {
   remove(clientKey: string): Promise<void>;
   /** A waiting scan for this card saved in the last ten minutes, or null. */
   findRecentForCard(businessId: string, qrId: string): Promise<QueuedScan | null>;
+  /** A waiting scan for this card of any age, or null. */
+  findWaitingForCard(businessId: string, qrId: string): Promise<QueuedScan | null>;
   /** Deletes everything this employee saved, for sign-out. */
   clearForSignOut(): Promise<void>;
   /** Sends what is waiting. A second call while one is going returns `busy`. */
@@ -67,7 +69,7 @@ export interface QueueController {
   scanScreenOpened(): () => void;
   /** Resolves when no run started by a closing scan screen is still going. */
   idle(): Promise<void>;
-  /** Cancels timers. */
+  /** The employee is gone: ends a run in flight (even one asleep on a rate limit) and cancels timers. */
   dispose(): void;
 }
 
@@ -87,13 +89,20 @@ export function shouldRetryLater(input: { lastEnd: DrainEnd | null; online: bool
 const sameScans = (a: QueuedScan[], b: QueuedScan[]) => JSON.stringify(a) === JSON.stringify(b);
 
 export function createQueueController(deps: QueueControllerDeps): QueueController {
-  const { store, userId, now, sleep, after } = deps;
+  const { store, userId, now, after } = deps;
   let state: OfflineQueueState = EMPTY_QUEUE_STATE;
   const listeners = new Set<() => void>();
   let openScanScreens = 0;
   let sentSinceEmpty = 0;
   let cancelFlash: (() => void) | null = null;
   const closing = new Set<Promise<unknown>>();
+  let disposed = false;
+  let abort: () => void = () => {};
+  const aborted = new Promise<void>((resolve) => {
+    abort = resolve;
+  });
+  // A rate-limit wait ends the moment the controller is disposed.
+  const interruptibleSleep = (ms: number) => Promise.race([deps.sleep(ms), aborted]);
 
   function set(patch: Partial<OfflineQueueState>) {
     state = { ...state, ...patch };
@@ -118,8 +127,9 @@ export function createQueueController(deps: QueueControllerDeps): QueueControlle
   }
 
   async function run(): Promise<DrainResult> {
+    if (disposed) return { status: "signed_out", sent: 0, notAdded: 0, remaining: state.waiting.length };
     await refresh();
-    if (deps.canSend && !deps.canSend()) {
+    if (deps.canSend && !(await deps.canSend())) {
       set({ lastEnd: "offline" });
       return { status: "offline", sent: 0, notAdded: 0, remaining: state.waiting.length };
     }
@@ -130,8 +140,9 @@ export function createQueueController(deps: QueueControllerDeps): QueueControlle
       userId,
       send: deps.send,
       isScanActive: () => openScanScreens > 0,
+      isOwnerSignedIn: () => !disposed,
       now,
-      sleep,
+      sleep: interruptibleSleep,
       onProgress: (progress) => set({ progress }),
     });
     if (result.status === "busy") return result;
@@ -192,6 +203,8 @@ export function createQueueController(deps: QueueControllerDeps): QueueControlle
 
     findRecentForCard: (businessId, qrId) => store.findRecentForCard(userId, businessId, qrId, now()),
 
+    findWaitingForCard: (businessId, qrId) => store.findWaitingForCard(userId, businessId, qrId),
+
     async clearForSignOut() {
       cancelFlash?.();
       cancelFlash = null;
@@ -220,6 +233,8 @@ export function createQueueController(deps: QueueControllerDeps): QueueControlle
     },
 
     dispose() {
+      disposed = true;
+      abort();
       cancelFlash?.();
       cancelFlash = null;
       listeners.clear();

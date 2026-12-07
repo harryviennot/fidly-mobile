@@ -3,6 +3,11 @@ import type { NewQueuedScan, QueuedScan } from "./types";
 /** Bump when the stored shape changes; a reader that sees another version reads an empty queue. */
 export const QUEUE_FORMAT_VERSION = 1;
 
+/** A card id as the QR on a wallet card carries it: a UUID. */
+const CARD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const isCardId = (value: unknown): value is string => typeof value === "string" && CARD_ID.test(value);
+
 const ACTIONS = new Set(["stamp", "points"]);
 const STATUSES = new Set(["waiting", "not_added"]);
 
@@ -18,6 +23,7 @@ export function scanProblem(scan: NewQueuedScan): string | null {
   if (!isText(scan.clientKey) || !isText(scan.userId) || !isText(scan.businessId) || !isText(scan.qrId)) {
     return "a scan needs a key, an employee, a business and a card";
   }
+  if (!isCardId(scan.qrId)) return "the card id is not a card id";
   if (!isParseableTime(scan.scannedAt)) return "scannedAt is not a date";
   if (scan.action === "points") {
     if (typeof scan.amount !== "number" || !Number.isFinite(scan.amount) || scan.amount <= 0) {
@@ -37,6 +43,7 @@ function readEntry(entry: unknown): QueuedScan | null {
   if (!entry || typeof entry !== "object") return null;
   const e = entry as Record<string, unknown>;
   if (!isText(e.clientKey) || !isText(e.userId) || !isText(e.businessId) || !isText(e.qrId)) return null;
+  if (!isCardId(e.qrId)) return null;
   if (!isParseableTime(e.scannedAt)) return null;
   if (typeof e.action !== "string" || !ACTIONS.has(e.action)) return null;
   if (typeof e.status !== "string" || !STATUSES.has(e.status)) return null;
