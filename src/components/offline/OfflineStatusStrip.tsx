@@ -97,11 +97,13 @@ export function OfflineStatusStrip() {
           borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: theme.border,
         },
+        // The tint and the amber icon carry the warning; the label stays in
+        // `theme.text`, since amber on its own tint is about 2.7:1.
         warning: { backgroundColor: UNLOCK_TINT },
         fill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: withOpacity(theme.primary, 0.18) },
-        text: { flex: 1, fontSize: 14, fontWeight: "600", color: warning ? UNLOCK_AMBER : theme.text },
+        text: { flex: 1, fontSize: 14, fontWeight: "600", color: theme.text },
       }),
-    [theme, warning],
+    [theme],
   );
 
   const plural = (count: number) => selectPluralForm(i18n.language, count);
@@ -142,8 +144,10 @@ export function OfflineStatusStrip() {
           style={[styles.row, warning && styles.warning]}
           onPress={() => setSheetOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={t("strip.open")}
+          accessibilityLabel={label(shown)}
+          accessibilityHint={t("strip.open")}
           accessibilityElementsHidden={!visible}
+          importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
         >
           {shown.kind === "sending" ? <Animated.View style={[styles.fill, fillStyle]} /> : null}
           <Icon size={20} color={iconColor} weight={shown.kind === "sent" ? "fill" : "bold"} />

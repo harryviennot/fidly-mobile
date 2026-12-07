@@ -64,7 +64,6 @@ export function OfflineSavedScreen({ waiting }: { waiting: number }) {
           <BlockButton
             title={tStamp("scanNext")}
             variant="primary"
-            showArrow={false}
             accent={{ background: theme.primary, foreground: theme.primaryText }}
             onPress={() => router.back()}
           />

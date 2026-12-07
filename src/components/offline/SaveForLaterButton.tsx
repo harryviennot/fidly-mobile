@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@/contexts/theme-context";
 import { PressableScale } from "@/components/PressableScale";
+import { useLockedDim } from "@/hooks/use-locked-dim";
 import type { OfflineSave } from "./useOfflineSave";
 
 /**
@@ -12,11 +13,13 @@ import type { OfflineSave } from "./useOfflineSave";
 export function SaveForLaterButton({ offline }: { offline: OfflineSave }) {
   const { t } = useTranslation("offline");
   const { theme } = useTheme();
+  // Locked while the save runs, and dimmed to say so, like every locked control on these screens.
+  const lockedDim = useLockedDim(offline.saving);
 
   return (
     <View style={styles.wrap}>
       <PressableScale
-        style={[styles.button, { borderColor: theme.border }]}
+        style={[styles.button, { borderColor: theme.border }, lockedDim]}
         haptic="light"
         onPress={offline.saveOffered}
         disabled={offline.saving}

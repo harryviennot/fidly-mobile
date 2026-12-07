@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -109,8 +109,20 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
         headerText: { flex: 1, gap: 6, minWidth: 0 },
         title: { ...tokens.title, color: theme.text },
         lead: { ...tokens.lead, color: theme.textSecondary },
-        close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10 },
-        middle: { flex: 1, paddingHorizontal: 20, alignItems: "center", justifyContent: "center", gap: 12 },
+        // Centred on the title's first line (29pt) instead of hanging below it.
+        close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10, marginTop: -8 },
+        // Scrolls only when it must: on a 375x667 phone the keypad leaves the
+        // points variant too little room for a warning, which otherwise drew
+        // over the lead above and the keypad below.
+        middle: { flex: 1 },
+        middleContent: {
+          flexGrow: 1,
+          paddingHorizontal: 20,
+          paddingVertical: 12,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 12,
+        },
         hero: { fontSize: 44, fontWeight: "800", color: theme.primaryOnSurface, letterSpacing: -0.8 },
         note: { fontSize: 14, color: theme.textSecondary, textAlign: "center", lineHeight: 20 },
         warning: { alignSelf: "stretch", borderRadius: 12, padding: 12, backgroundColor: UNLOCK_TINT },
@@ -160,9 +172,14 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
     <SafeAreaView style={styles.screen}>
       {header}
 
-      <View style={styles.middle}>
+      <ScrollView
+        style={styles.middle}
+        contentContainerStyle={styles.middleContent}
+        showsVerticalScrollIndicator={false}
+        alwaysBounceVertical={false}
+      >
         {programType === "points" ? (
-          <AmountDisplay amount={amount} currencySymbol={getCurrencySymbol()} pointsPreview={null} />
+          <AmountDisplay amount={amount} currencySymbol={getCurrencySymbol()} pointsPreview={null} previewRow={false} />
         ) : (
           <Text style={styles.hero}>
             {tStamp(`quantity.pending_${selectPluralForm(i18n.language, quantity)}`, { count: quantity })}
@@ -180,7 +197,7 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
             <Text style={styles.inlineErrorText}>{error ?? tLocation("errors.locationRequired")}</Text>
           </Animated.View>
         )}
-      </View>
+      </ScrollView>
 
       <View style={styles.actionBar}>
         {programType === "points" ? (
@@ -195,7 +212,6 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
         <BlockButton
           title={t("screen.save")}
           variant="primary"
-          showArrow={false}
           accent={accent}
           loading={saving}
           disabled={!canSave}

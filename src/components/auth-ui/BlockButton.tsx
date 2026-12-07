@@ -159,7 +159,10 @@ export function BlockButton({
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, tone.sub]} numberOfLines={2}>
+            <Text
+              style={[styles.subtitle, tone.sub, themed && { color: foreground, opacity: 0.85 }]}
+              numberOfLines={2}
+            >
               {subtitle}
             </Text>
           ) : null}
