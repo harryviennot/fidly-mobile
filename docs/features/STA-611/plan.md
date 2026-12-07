@@ -48,8 +48,10 @@ time instead of the scan time.
 - The session encryption key moves to the "after first unlock" keychain class, so a background
   run on a locked iPhone can read it (Apple's class for background work). Existing installs are
   rewritten on next open without signing anyone out.
-- Reminders are local notifications (`expo-notifications`, no server, no push token): asked for
-  the first time a scan is saved offline; when the app leaves the screen with scans waiting, one
+- Reminders are local notifications (`expo-notifications`, no server, no push token): offered on
+  the saved screen the first time a scan is saved offline (the system question is asked only when
+  the employee taps "Turn on reminders", and the offer returns on the next offline save until it
+  has been answered once); when the app leaves the screen with scans waiting, one
   reminder after 1 hour, then one a day; the last one, the day before they expire, says they
   will be lost. Any send that empties the queue cancels them.
 - No plan gating (every plan, as advertised). Native apps only; the web scanner is unchanged.
@@ -153,8 +155,8 @@ Scanner
 - AC18: Every new string exists in en, fr, es and pl (catalog parity test).
 - AC19: Given scans are sending, then the strip shows the remaining count and progress, and when
   the queue empties, "N sent" with a check for 2 s, then it hides; motion is ease-out only.
-- AC20: Given the first offline save, then notification permission is asked once; if refused,
-  no reminder is ever scheduled and nothing else changes.
+- AC20: Given the first offline save, the saved screen offers reminders; the system question is
+  asked only when the employee taps it; if refused, no reminder is ever scheduled.
 - AC21: Given scans waiting when the app goes to the background, then reminders are scheduled at
   +1 h and then daily, the last one the day before expiry with the "will be lost" text; a send
   that empties the queue (foreground or background) cancels all of them; an empty queue never

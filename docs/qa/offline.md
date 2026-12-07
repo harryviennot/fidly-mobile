@@ -184,8 +184,8 @@ ORDER BY created_at DESC LIMIT 10;
 | WHY | Scans die after 7 days on a phone nobody reopens; the reminder is what brings the employee back. |
 | DEPENDS | OFF-01 |
 | ACCOUNT | Léa, on a real phone |
-| STEPS | 1. Fresh install, sign in, airplane mode. 2. Save the first offline scan. 3. Allow notifications. 4. Leave the app (home screen). 5. Wait 1 hour, still offline. 6. Tap the reminder. 7. Online; let it send; wait another day. |
-| EXPECT | The permission question appears at step 2, never at launch. A reminder about 1 hour later says scans are waiting and to connect and open the app. Tapping opens the lobby. After the send empties the queue, no more reminders arrive. If notifications were refused at step 3, nothing is ever shown and saving still works. You do NOT see several copies of the same reminder. |
+| STEPS | 1. Fresh install, sign in, airplane mode. 2. Save the first offline scan. 3. On the saved screen, tap "Turn on reminders" and allow notifications. 4. Leave the app (home screen). 5. Wait 1 hour, still offline. 6. Tap the reminder. 7. Online; let it send; wait another day. Variant: at step 3 do not tap it, save a second scan, and check the offer is back; then refuse at the system question and save a third. |
+| EXPECT | The saved screen shows one short line and "Turn on reminders" under "Scan next customer", which stays the only primary block. The system question appears only when you tap it, never at launch and never by itself after a save. A reminder about 1 hour later says scans are waiting and to connect and open the app. Tapping opens the lobby. After the send empties the queue, no more reminders arrive. Without a tap, no reminder is ever shown and the offer returns on the next offline save. After a refusal the offer is gone, nothing is ever shown and saving still works. You do NOT see several copies of the same reminder. |
 | RESET | R1 |
 
 ### OFF-11: Sending in the background on Android [EDGE]
