@@ -3,7 +3,7 @@
  * On web nothing is remembered: the browser scanner has no offline session.
  */
 import { Platform } from "react-native";
-import { createIdentityStore } from "../offline/identity-store";
+import { createIdentityStore } from "../offline/identity/identity-store";
 import { nativeEncryptedStore } from "./native-encrypted-store";
 
 const nothingRemembered = {

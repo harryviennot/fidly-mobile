@@ -40,7 +40,7 @@ import {
   getCurrencySymbol,
   getDecimalSeparator,
   parseAmount,
-} from "@/utils/money";
+} from "@/utils/money/money";
 import { formatThreshold, previewBoost } from "@/utils/boost";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";

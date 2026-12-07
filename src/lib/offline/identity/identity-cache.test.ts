@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
-import type { Membership, ScannableLocationsResponse } from "../../types/api";
-import { DAY, MINUTE, NOW } from "./fake-phone";
+import type { Membership, ScannableLocationsResponse } from "../../../types/api";
+import { DAY, MINUTE, NOW } from "../fake-phone";
 import {
   decideLaunch,
   parseIdentityCache,

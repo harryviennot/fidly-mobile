@@ -13,7 +13,7 @@ import { useAuth } from "./auth-context";
 import { getUserMemberships } from "../api/memberships";
 import { createSelectionOwner, isMembershipsResolved } from "./business-selection";
 import { identityStore } from "@/lib/auth/native-identity";
-import { loadMemberships, type LoadFailure } from "@/lib/offline/load-with-cache";
+import { loadMemberships, type LoadFailure } from "@/lib/offline/identity/load-with-cache";
 import type { Business, Membership } from "../types/api";
 
 const SELECTED_BUSINESS_KEY = "selected_business_id";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
-import { ApiError, NETWORK_UNREACHABLE, timeoutError, unreachableError } from "../../api/errors";
-import { refused } from "./fake-phone";
+import { ApiError, NETWORK_UNREACHABLE, timeoutError, unreachableError } from "../../../api/errors";
+import { refused } from "../fake-phone";
 import { classifySend, type SendVerdict } from "./classify-send";
 
 const failed = (error: unknown) => classifySend({ ok: false, error });

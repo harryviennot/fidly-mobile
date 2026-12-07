@@ -1,4 +1,4 @@
-import "@/lib/offline/background-task";
+import "@/lib/offline/send/background-task";
 import { ActivityIndicator, View, StyleSheet, Platform } from "react-native";
 import { Stack, useNavigationContainerRef } from "expo-router";
 import { StatusBar } from "expo-status-bar";

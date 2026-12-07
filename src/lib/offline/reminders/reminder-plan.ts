@@ -1,6 +1,6 @@
-import { FIRST_REMINDER_DELAY_MS } from "./constants";
+import { FIRST_REMINDER_DELAY_MS } from "../constants";
 import { reminderSchedule, type ReminderKind } from "./reminder-schedule";
-import type { QueuedScan } from "./types";
+import type { QueuedScan } from "../queue/types";
 
 export const REMINDER_ID_PREFIX = "offline-scans-reminder-";
 

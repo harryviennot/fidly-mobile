@@ -9,10 +9,10 @@
  * No connection at all stops the whole run.
  */
 
-import { NETWORK_UNREACHABLE, REQUEST_TIMEOUT } from "../../api/errors";
-import { errorCode, errorStatus } from "../../utils/apiErrors";
-import { DEFAULT_PAUSE_MS, MIN_PAUSE_MS } from "./constants";
-import type { NotAddedReason, RetryNote } from "./types";
+import { NETWORK_UNREACHABLE, REQUEST_TIMEOUT } from "../../../api/errors";
+import { errorCode, errorStatus } from "../../../utils/apiErrors";
+import { DEFAULT_PAUSE_MS, MIN_PAUSE_MS } from "../constants";
+import type { NotAddedReason, RetryNote } from "../queue/types";
 
 export type SendResult = { ok: true } | { ok: false; error: unknown };
 

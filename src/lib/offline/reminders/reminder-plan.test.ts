@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
-import { DAY, HOUR, NOW, isoAt } from "./fake-phone";
+import { DAY, HOUR, NOW, isoAt } from "../fake-phone";
 import { REMINDER_IDS, planReminders, shouldOfferReminders } from "./reminder-plan";
-import type { QueuedScan } from "./types";
+import type { QueuedScan } from "../queue/types";
 
 function waitingScan(scannedAt: number): QueuedScan {
   return {

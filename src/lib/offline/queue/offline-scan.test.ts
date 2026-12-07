@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { CARD_X, NOW, createFakePhone, isoAt } from "./fake-phone";
+import { CARD_X, NOW, createFakePhone, isoAt } from "../fake-phone";
 import { buildOfflineScan, createScreenKey, offlineSaveGate } from "./offline-scan";
 import { createQueueController } from "./queue-controller";
 import { createQueueStore } from "./queue-store";

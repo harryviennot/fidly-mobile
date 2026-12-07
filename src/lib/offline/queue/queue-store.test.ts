@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
-import { CARD_X, CARD_Y, DAY, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan } from "./fake-phone";
+import { CARD_X, CARD_Y, DAY, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan } from "../fake-phone";
 import { OfflineQueueError, createQueueStore, queueStorageKey, type QueueStorageEvent } from "./queue-store";
-import { QUEUE_LIMIT } from "./constants";
+import { QUEUE_LIMIT } from "../constants";
 import { serializeQueue } from "./queue-format";
 import type { QueuedScan } from "./types";
 

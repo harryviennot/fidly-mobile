@@ -10,8 +10,8 @@ import { BlockButton } from "@/components/auth-ui/BlockButton";
 import { ConfirmationScaffold } from "@/components/confirmation/ConfirmationScaffold";
 import { ACTION_ENTER, BODY_ENTER, ICON_ENTER, SOFT_ENTER } from "@/components/confirmation/animations";
 import { SUCCESS_GREEN, SUCCESS_TINT } from "@/components/confirmation/palette";
-import { shouldOfferReminders } from "@/lib/offline/reminder-plan";
-import { getReminderPermission, requestReminderPermission } from "@/lib/offline/reminders";
+import { shouldOfferReminders } from "@/lib/offline/reminders/reminder-plan";
+import { getReminderPermission, requestReminderPermission } from "@/lib/offline/reminders/reminders";
 import { selectPluralForm } from "@/utils/plural";
 
 /**

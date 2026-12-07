@@ -11,22 +11,34 @@
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const DIR = import.meta.dir;
 const read = (file: string) => readFileSync(join(DIR, file), "utf8");
 
 /** The modules allowed to import the API client or a native module. */
-const NATIVE_FILES = ["send-request.ts", "phone-queue.ts", "reminders.ts", "background-task.ts"];
+const NATIVE_FILES = [
+  "send/send-request.ts",
+  "queue/phone-queue.ts",
+  "reminders/reminders.ts",
+  "send/background-task.ts",
+];
 
-const LOGIC_FILES = readdirSync(DIR).filter(
+/** Every `.ts` file under `dir`, as a path relative to the offline folder. */
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? sourceFiles(join(dir, entry.name)) : [relative(DIR, join(dir, entry.name))],
+  );
+}
+
+const LOGIC_FILES = sourceFiles(DIR).filter(
   (file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !NATIVE_FILES.includes(file),
 );
 
 describe("the offline logic modules", () => {
   test("there are logic modules to guard", () => {
-    expect(LOGIC_FILES).toContain("drain.ts");
-    expect(LOGIC_FILES).toContain("queue-store.ts");
+    expect(LOGIC_FILES).toContain("send/drain.ts");
+    expect(LOGIC_FILES).toContain("queue/queue-store.ts");
   });
 
   test.each(LOGIC_FILES)("%s imports no native module and no API client", (file) => {
@@ -44,7 +56,7 @@ describe("the offline logic modules", () => {
 });
 
 describe("the real sender", () => {
-  const source = read("send-request.ts");
+  const source = read("send/send-request.ts");
 
   test("goes through the API client on the mutation budget, never a bare fetch", () => {
     expect(source).toMatch(/apiFetch<unknown>\(endpoint, init, \{ timeoutMs: MUTATION_TIMEOUT_MS \}\)/);

@@ -1,5 +1,5 @@
-import { buildPointsBody, buildStampBody } from "../../api/scanRequests";
-import type { QueuedScan } from "./types";
+import { buildPointsBody, buildStampBody } from "../../../api/scanRequests";
+import type { QueuedScan } from "../queue/types";
 
 /**
  * The live scan request for a saved scan: `POST /stamps/{business}/{card}`

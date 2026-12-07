@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAlert } from "@/contexts/alert-context";
 import { useAuth } from "@/contexts/auth-context";
 import { useOfflineQueue } from "@/contexts/offline-queue-context";
-import { signOutSteps } from "@/lib/offline/sign-out-plan";
+import { signOutSteps } from "@/lib/offline/queue/sign-out-plan";
 import { selectPluralForm } from "@/utils/plural";
 
 /**

@@ -11,9 +11,9 @@
  */
 
 import { classifySend } from "./classify-send";
-import { MAX_PAUSES_PER_SCAN, MAX_PAUSE_MS } from "./constants";
-import type { QueueStore } from "./queue-store";
-import type { QueuedScan } from "./types";
+import { MAX_PAUSES_PER_SCAN, MAX_PAUSE_MS } from "../constants";
+import type { QueueStore } from "../queue/queue-store";
+import type { QueuedScan } from "../queue/types";
 
 /** Counts for the sending animation. `total = sent + notAdded + remaining`. */
 export interface DrainProgress {

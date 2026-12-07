@@ -5,8 +5,8 @@
  */
 
 import type { DrainDeps, DrainResult } from "./drain";
-import type { QueueStore } from "./queue-store";
-import type { QueuedScan } from "./types";
+import type { QueueStore } from "../queue/queue-store";
+import type { QueuedScan } from "../queue/types";
 
 /** The longest rate-limit wait a background run sits through before giving the turn back. */
 export const BACKGROUND_MAX_PAUSE_MS = 20_000;

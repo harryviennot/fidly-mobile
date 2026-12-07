@@ -9,13 +9,13 @@
  * storage failure is reported and never reaches the online load that called it.
  */
 
-import type { Membership, ScannableLocationsResponse } from "../../types/api";
+import type { Membership, ScannableLocationsResponse } from "../../../types/api";
 import {
   parseIdentityCache,
   serializeIdentityCache,
   type OfflineIdentityCache,
 } from "./identity-cache";
-import { serialized, type StringStorage } from "./storage";
+import { serialized, type StringStorage } from "../storage";
 
 export type IdentityStorageEvent =
   | { kind: "unreadable"; userId: string; error: unknown }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
-import type { Membership, ScannableLocationsResponse } from "../../types/api";
-import { memoryStorage } from "../auth/fake-supabase";
-import { DAY, NOW } from "./fake-phone";
+import type { Membership, ScannableLocationsResponse } from "../../../types/api";
+import { memoryStorage } from "../../auth/fake-supabase";
+import { DAY, NOW } from "../fake-phone";
 import { createIdentityStore, identityStorageKey } from "./identity-store";
 
 const membership = (businessId: string, userId = "user-a"): Membership => ({

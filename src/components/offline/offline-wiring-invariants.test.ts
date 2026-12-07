@@ -23,9 +23,9 @@ const STAMP_FLOW = read("components/confirmation/StampFlow.tsx");
 const POINTS_FLOW = read("components/confirmation/PointsFlow.tsx");
 const SIGN_OUT = read("hooks/use-sign-out.ts");
 const PROVIDER = read("contexts/offline-queue-context.tsx");
-const TASK = read("lib/offline/background-task.ts");
-const REMINDERS = read("lib/offline/reminders.ts");
-const PHONE_QUEUE = read("lib/offline/phone-queue.ts");
+const TASK = read("lib/offline/send/background-task.ts");
+const REMINDERS = read("lib/offline/reminders/reminders.ts");
+const PHONE_QUEUE = read("lib/offline/queue/phone-queue.ts");
 const STRIP = read("components/offline/OfflineStatusStrip.tsx");
 const SHEET = read("components/offline/PendingScansSheet.tsx");
 const OFFLINE_SCREEN = read("components/offline/OfflineScanScreen.tsx");
@@ -163,7 +163,7 @@ describe("a reward is never redeemed offline", () => {
   });
 
   test("the queued request builder has no redeem body", () => {
-    const builder = readFileSync(join(SRC, "lib/offline/scan-request.ts"), "utf8");
+    const builder = readFileSync(join(SRC, "lib/offline/send/scan-request.ts"), "utf8");
     expect(builder).not.toMatch(/redeem/i);
   });
 });
@@ -189,7 +189,7 @@ describe("the queue provider", () => {
   test("keeps the queue key where a background run on a locked phone can read it", () => {
     // The shared store keeps its keys in the after-first-unlock keychain service;
     // a second store over plain SecureStore would land them in the default class.
-    expect(PHONE_QUEUE).toContain('from "../auth/native-encrypted-store"');
+    expect(PHONE_QUEUE).toContain('from "../../auth/native-encrypted-store"');
     expect(PHONE_QUEUE).toContain("storage: nativeEncryptedStore");
     expect(PHONE_QUEUE).not.toMatch(/createEncryptedStore|expo-secure-store/);
   });
@@ -201,8 +201,8 @@ describe("the background task", () => {
   });
 
   test("_layout imports it before any provider is evaluated", () => {
-    expect(LAYOUT).toContain('import "@/lib/offline/background-task";');
-    expect(indexOf(LAYOUT, 'import "@/lib/offline/background-task";')).toBeLessThan(
+    expect(LAYOUT).toContain('import "@/lib/offline/send/background-task";');
+    expect(indexOf(LAYOUT, 'import "@/lib/offline/send/background-task";')).toBeLessThan(
       indexOf(LAYOUT, 'import { AuthProvider'),
     );
   });

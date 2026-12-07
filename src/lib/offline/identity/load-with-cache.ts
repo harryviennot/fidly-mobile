@@ -8,9 +8,9 @@
  * translate, never the transport's code.
  */
 
-import { NETWORK_UNREACHABLE, REQUEST_TIMEOUT } from "../../api/errors";
-import type { Membership, ScannableLocationsResponse } from "../../types/api";
-import { errorCode } from "../../utils/apiErrors";
+import { NETWORK_UNREACHABLE, REQUEST_TIMEOUT } from "../../../api/errors";
+import type { Membership, ScannableLocationsResponse } from "../../../types/api";
+import { errorCode } from "../../../utils/apiErrors";
 import type { IdentityStore } from "./identity-store";
 
 export type LoadFailure = "network" | "other";

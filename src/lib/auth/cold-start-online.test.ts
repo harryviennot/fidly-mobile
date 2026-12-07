@@ -14,8 +14,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { requestWithAuthRetry } from "../../api/fetchCore";
 import type { Membership } from "../../types/api";
-import { createIdentityStore } from "../offline/identity-store";
-import { loadMemberships, type Loaded } from "../offline/load-with-cache";
+import { createIdentityStore } from "../offline/identity/identity-store";
+import { loadMemberships, type Loaded } from "../offline/identity/load-with-cache";
 import { subscribeToAuthState, trackAccessToken } from "./auth-listener";
 import { fakeConditions, fakeSupabase, memoryStorage, scannerClient, type FakeConditions } from "./fake-supabase";
 import { protectedLanding } from "../protected-landing";

@@ -1,4 +1,4 @@
-import type { DrainProgress } from "./drain";
+import type { DrainProgress } from "../send/drain";
 
 export interface StripInput {
   online: boolean;

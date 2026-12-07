@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 
 import { drain } from "./drain";
-import { HOUR, NOW, createFakePhone, isoAt, newScan, refused } from "./fake-phone";
+import { HOUR, NOW, createFakePhone, isoAt, newScan, refused } from "../fake-phone";
 import { runBackgroundSend } from "./background-run";
-import { createQueueStore } from "./queue-store";
-import type { QueuedScan } from "./types";
-import { unreachableError } from "../../api/errors";
+import { createQueueStore } from "../queue/queue-store";
+import type { QueuedScan } from "../queue/types";
+import { unreachableError } from "../../../api/errors";
 
 function setup() {
   const phone = createFakePhone();

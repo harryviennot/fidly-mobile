@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { requestWithAuthRetry } from "../../api/fetchCore";
-import { createIdentityStore } from "../offline/identity-store";
+import { createIdentityStore } from "../offline/identity/identity-store";
 import { subscribeToAuthState, trackAccessToken } from "./auth-listener";
 import { fakeConditions, fakeSupabase, memoryStorage, scannerClient } from "./fake-supabase";
 import { createSessionController } from "./offline-session";

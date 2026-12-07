@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
-import { CARD_X, NOW, isoAt, newScan } from "./fake-phone";
+import { CARD_X, NOW, isoAt, newScan } from "../fake-phone";
 import { buildQueuedScanRequest } from "./scan-request";
-import type { QueuedScan } from "./types";
+import type { QueuedScan } from "../queue/types";
 
 const waiting = (overrides: Partial<QueuedScan> = {}): QueuedScan => ({
   ...newScan({ clientKey: "key-1", businessId: "biz-1", qrId: CARD_X }),

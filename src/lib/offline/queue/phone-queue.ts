@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/react-native";
-import { nativeEncryptedStore } from "../auth/native-encrypted-store";
+import { nativeEncryptedStore } from "../../auth/native-encrypted-store";
 import { createQueueStore, type QueueStorageEvent, type QueueStore } from "./queue-store";
 
 function report(event: QueueStorageEvent) {

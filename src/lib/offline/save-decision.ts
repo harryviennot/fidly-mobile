@@ -2,7 +2,7 @@ import { NETWORK_UNREACHABLE, REQUEST_TIMEOUT } from "../../api/errors";
 import { errorCode } from "../../utils/apiErrors";
 import type { MutationFailure } from "../../utils/apiErrors";
 import type { ReconcileVerdict } from "../../utils/scanRecovery";
-import type { NewQueuedScan } from "./types";
+import type { NewQueuedScan } from "./queue/types";
 
 /**
  * What a failed counter request means for the offline queue.

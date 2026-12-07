@@ -1,6 +1,6 @@
-import { MUTATION_TIMEOUT_MS, apiFetch } from "../../api/client";
+import { MUTATION_TIMEOUT_MS, apiFetch } from "../../../api/client";
 import { buildQueuedScanRequest } from "./scan-request";
-import type { QueuedScan } from "./types";
+import type { QueuedScan } from "../queue/types";
 
 /**
  * Sends one saved scan through the app's API client (auth headers, request

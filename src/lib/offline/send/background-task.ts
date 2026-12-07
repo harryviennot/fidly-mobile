@@ -14,8 +14,8 @@ import { Platform } from "react-native";
 import { ensureLiveSession, sessionRefresher } from "@/lib/supabase";
 import { drain } from "./drain";
 import { runBackgroundSend } from "./background-run";
-import { getPhoneQueueStore } from "./phone-queue";
-import { cancelReminders, rescheduleReminders } from "./reminders";
+import { getPhoneQueueStore } from "../queue/phone-queue";
+import { cancelReminders, rescheduleReminders } from "../reminders/reminders";
 import { sendQueuedScan } from "./send-request";
 
 export const OFFLINE_SEND_TASK = "stampeo-offline-send";

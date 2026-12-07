@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { DAY, HOUR, NOW, isoAt } from "./fake-phone";
+import { DAY, HOUR, NOW, isoAt } from "../fake-phone";
 import { reminderSchedule } from "./reminder-schedule";
 
 describe("reminders for scans that are still waiting", () => {

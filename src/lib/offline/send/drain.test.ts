@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 
-import { MAX_PAUSES_PER_SCAN, MAX_PAUSE_MS } from "./constants";
+import { MAX_PAUSES_PER_SCAN, MAX_PAUSE_MS } from "../constants";
 import { drain, type DrainProgress } from "./drain";
-import { DAY, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan, refused } from "./fake-phone";
-import { createQueueStore } from "./queue-store";
-import type { QueuedScan } from "./types";
-import { timeoutError, unreachableError } from "../../api/errors";
+import { DAY, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan, refused } from "../fake-phone";
+import { createQueueStore } from "../queue/queue-store";
+import type { QueuedScan } from "../queue/types";
+import { timeoutError, unreachableError } from "../../../api/errors";
 
 /**
  * A phone with a queue, a scripted server and a fake clock. `answers[key]` is

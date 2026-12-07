@@ -29,8 +29,8 @@ import {
 } from "@supabase/supabase-js";
 
 import { TIMED_OUT, withTimeout } from "../../utils/withTimeout";
-import { decideLaunch, type OfflineIdentityCache } from "../offline/identity-cache";
-import type { IdentityStore } from "../offline/identity-store";
+import { decideLaunch, type OfflineIdentityCache } from "../offline/identity/identity-cache";
+import type { IdentityStore } from "../offline/identity/identity-store";
 import type { RefreshOutcome } from "./session-refresh";
 
 /** What the phone can tell about its connection. `null` is unknown. */

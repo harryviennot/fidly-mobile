@@ -14,9 +14,9 @@
  */
 
 import { waitingScanForCard } from "./card-scans";
-import { DUPLICATE_WINDOW_MS, MAX_SCAN_AGE_MS, QUEUE_LIMIT } from "./constants";
+import { DUPLICATE_WINDOW_MS, MAX_SCAN_AGE_MS, QUEUE_LIMIT } from "../constants";
 import { parseQueue, scanProblem, serializeQueue } from "./queue-format";
-import { serialized, type StringStorage } from "./storage";
+import { serialized, type StringStorage } from "../storage";
 import type { NewQueuedScan, NotAddedReason, QueuedScan, RetryNote } from "./types";
 
 /** Something wrong with what is on the phone. For logging, never for the screen. */

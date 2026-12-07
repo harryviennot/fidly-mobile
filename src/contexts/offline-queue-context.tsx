@@ -14,8 +14,8 @@ import { router } from "expo-router";
 import { useAuth } from "@/contexts/auth-context";
 import { getIsOnline, useConnectivity } from "@/hooks/useConnectivity";
 import { ensureLiveSession } from "@/lib/supabase";
-import { syncBackgroundTask } from "@/lib/offline/background-task";
-import { getPhoneQueueStore } from "@/lib/offline/phone-queue";
+import { syncBackgroundTask } from "@/lib/offline/send/background-task";
+import { getPhoneQueueStore } from "@/lib/offline/queue/phone-queue";
 import {
   EMPTY_QUEUE_STATE,
   RETRY_INTERVAL_MS,
@@ -24,11 +24,11 @@ import {
   type OfflineQueueState,
   type QueueController,
   type SaveResult,
-} from "@/lib/offline/queue-controller";
-import { cancelReminders, configureReminders, onReminderTapped, rescheduleReminders } from "@/lib/offline/reminders";
-import { sendQueuedScan } from "@/lib/offline/send-request";
-import { actionsFor, performActions, type QueueEffects, type QueueEvent } from "@/lib/offline/triggers";
-import type { NewQueuedScan, QueuedScan } from "@/lib/offline/types";
+} from "@/lib/offline/queue/queue-controller";
+import { cancelReminders, configureReminders, onReminderTapped, rescheduleReminders } from "@/lib/offline/reminders/reminders";
+import { sendQueuedScan } from "@/lib/offline/send/send-request";
+import { actionsFor, performActions, type QueueEffects, type QueueEvent } from "@/lib/offline/queue/triggers";
+import type { NewQueuedScan, QueuedScan } from "@/lib/offline/queue/types";
 
 export interface OfflineQueueValue extends OfflineQueueState {
   /** False on the web build and while nobody is signed in: nothing can be saved. */
@@ -119,7 +119,7 @@ function startQueue(userId: string): LiveQueue {
 
 /**
  * Owns the offline queue for the signed-in employee. App events become
- * `QueueEvent`s; what each one does is `actionsFor` (lib/offline/triggers).
+ * `QueueEvent`s; what each one does is `actionsFor` (lib/offline/queue/triggers).
  * Inert on the web.
  */
 export function OfflineQueueProvider({ children }: { children: ReactNode }) {

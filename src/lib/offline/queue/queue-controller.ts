@@ -7,7 +7,7 @@
  * the screens read. The provider is a thin shell around `createQueueController`.
  */
 
-import { drain, type DrainEnd, type DrainProgress, type DrainResult } from "./drain";
+import { drain, type DrainEnd, type DrainProgress, type DrainResult } from "../send/drain";
 import { OfflineQueueError, type QueueStore } from "./queue-store";
 import type { NewQueuedScan, QueuedScan } from "./types";
 

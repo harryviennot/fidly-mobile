@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { waitingScanForCard } from "./card-scans";
-import { CARD_X, CARD_Y, DAY, MINUTE, NOW, isoAt } from "./fake-phone";
+import { CARD_X, CARD_Y, DAY, MINUTE, NOW, isoAt } from "../fake-phone";
 import type { QueuedScan } from "./types";
 
 function scan(overrides: Partial<QueuedScan> = {}): QueuedScan {

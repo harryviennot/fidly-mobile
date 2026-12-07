@@ -5,8 +5,8 @@
  * and writes the text wherever it keeps it.
  */
 
-import type { Membership, ScannableLocationsResponse } from "../../types/api";
-import { CLOCK_SKEW_TOLERANCE_MS, OFFLINE_SESSION_MAX_AGE_MS } from "./constants";
+import type { Membership, ScannableLocationsResponse } from "../../../types/api";
+import { CLOCK_SKEW_TOLERANCE_MS, OFFLINE_SESSION_MAX_AGE_MS } from "../constants";
 
 export const IDENTITY_CACHE_VERSION = 1;
 

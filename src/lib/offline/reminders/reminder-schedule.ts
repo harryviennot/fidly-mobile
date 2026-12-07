@@ -4,7 +4,7 @@ import {
   MAX_SCAN_AGE_MS,
   MIN_GAP_BEFORE_LAST_MS,
   REMINDER_INTERVAL_MS,
-} from "./constants";
+} from "../constants";
 
 export type ReminderKind = "first" | "daily" | "last";
 

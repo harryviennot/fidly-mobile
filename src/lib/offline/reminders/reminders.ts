@@ -19,7 +19,7 @@ import {
   type ReminderPermission,
   type ReminderPlan,
 } from "./reminder-plan";
-import type { QueuedScan } from "./types";
+import type { QueuedScan } from "../queue/types";
 
 const CHANNEL_ID = "offline-scans";
 const SCHEDULED_KEY = "offline-reminders-scheduled";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
-import { QUEUE_LIMIT } from "./constants";
-import { CARD_X, CARD_Y, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan, refused } from "./fake-phone";
+import { QUEUE_LIMIT } from "../constants";
+import { CARD_X, CARD_Y, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan, refused } from "../fake-phone";
 import {
   SENT_FLASH_MS,
   createQueueController,
@@ -11,7 +11,7 @@ import {
 import { serializeQueue } from "./queue-format";
 import { createQueueStore, queueStorageKey } from "./queue-store";
 import type { QueuedScan } from "./types";
-import { unreachableError } from "../../api/errors";
+import { unreachableError } from "../../../api/errors";
 
 /** What a screen hands the queue: a scan without its employee, who is the controller's. */
 function screenScan(overrides: Partial<ReturnType<typeof newScan>> = {}) {

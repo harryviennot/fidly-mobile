@@ -7,7 +7,7 @@ import {
 } from "@supabase/supabase-js";
 
 import type { Membership } from "../../types/api";
-import { createIdentityStore } from "../offline/identity-store";
+import { createIdentityStore } from "../offline/identity/identity-store";
 import { subscribeToAuthState } from "./auth-listener";
 import {
   fakeConditions,

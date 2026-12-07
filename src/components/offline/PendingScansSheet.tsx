@@ -8,8 +8,8 @@ import { UNLOCK_AMBER } from "@/components/confirmation/palette";
 import { radius, spacing, type } from "@/components/auth-ui/tokens";
 import { useOfflineQueue } from "@/contexts/offline-queue-context";
 import { useTheme } from "@/contexts/theme-context";
-import type { QueuedScan } from "@/lib/offline/types";
-import { formatMoneyForDevice } from "@/utils/money";
+import type { QueuedScan } from "@/lib/offline/queue/types";
+import { formatMoneyForDevice } from "@/utils/money/money";
 import { selectPluralForm } from "@/utils/plural";
 
 interface PendingScansSheetProps {

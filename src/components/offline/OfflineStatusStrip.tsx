@@ -21,7 +21,7 @@ import { UNLOCK_AMBER, UNLOCK_TINT, SUCCESS_GREEN } from "@/components/confirmat
 import { useOfflineQueue } from "@/contexts/offline-queue-context";
 import { useTheme } from "@/contexts/theme-context";
 import { useConnectivity } from "@/hooks/useConnectivity";
-import { stripCanOpen, stripState, type StripState } from "@/lib/offline/strip-state";
+import { stripCanOpen, stripState, type StripState } from "@/lib/offline/queue/strip-state";
 import { withOpacity } from "@/utils/colors";
 import { selectPluralForm } from "@/utils/plural";
 import { PendingScansSheet } from "./PendingScansSheet";

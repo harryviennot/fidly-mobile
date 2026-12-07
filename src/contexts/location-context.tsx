@@ -14,7 +14,7 @@ import { useAuth } from "./auth-context";
 import { useBusiness } from "./business-context";
 import { getScannableLocations } from "../api/locations";
 import { identityStore } from "@/lib/auth/native-identity";
-import { loadScannableLocations, type LoadFailure } from "@/lib/offline/load-with-cache";
+import { loadScannableLocations, type LoadFailure } from "@/lib/offline/identity/load-with-cache";
 import { haversineMeters } from "../utils/geo";
 import type { ScannerLocation } from "../types/api";
 

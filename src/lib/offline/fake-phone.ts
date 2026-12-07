@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 
 import { ApiError } from "../../api/errors";
 import { createEncryptedStore } from "../auth/encrypted-store";
-import type { NewQueuedScan } from "./types";
+import type { NewQueuedScan } from "./queue/types";
 
 /** Fixed "now" for tests: a Thursday noon in UTC. */
 export const NOW = Date.parse("2026-12-10T12:00:00.000Z");
