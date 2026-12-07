@@ -273,27 +273,27 @@ Not run.
 | EXPECT | The OFF-02 scan shows at its scan time with a "made offline" mark and the time it arrived, in your time zone. Live scans above and below it have no mark. You do NOT see the arrival time as the row's main time. |
 | RESET | none |
 
-### OFF-19: A scan made before the employee was removed still counts [CORE]
+### OFF-19: Removing an employee: the owner decides about scans still on their phone [CORE]
 
 | Field | Content |
 |---|---|
-| WHY | A customer must not lose a stamp because the employee who scanned them left the team before the phone reconnected. |
+| WHY | A customer must not lose a stamp because the employee who scanned them left, unless the owner doesn't trust that employee. |
 | DEPENDS | OFF-02 |
 | ACCOUNT | Léa on the phone; owner in the dashboard |
-| STEPS | 1. Léa offline: save one scan. 2. Owner: Team → remove Léa. 3. Léa's phone online, app open. 4. R2 for `patoune`. |
-| EXPECT | The scan credits, under Léa's name, at its scan time, marked "made offline". Léa cannot scan live any more (her next live scan is refused as before). You do NOT see the saved scan refused. |
-| RESET | R4: invite Léa back (or reseed Patoune). |
+| STEPS | 1. Léa offline: save one scan. 2. Owner: Team → remove Léa; the dialog shows "Count scans still on their phone", ticked: keep it ticked. 3. Léa's phone online, app open. 4. R2 for `patoune`. 5. R4, then repeat steps 1 to 3 with the box UNticked. |
+| EXPECT | Ticked: the scan credits under Léa's name at its scan time, marked "made offline". Unticked: it never credits (it stays waiting on the phone, then expires). Either way Léa can't scan live any more. You do NOT see the checkbox unticked by default. |
+| RESET | R4. |
 
-### OFF-20: A scan made before the employee was paused still counts [EDGE]
+### OFF-20: A paused employee's scans wait until the pause ends [EDGE]
 
 | Field | Content |
 |---|---|
-| WHY | Same fairness rule as OFF-19 for a paused member; scans made after the pause must not count. |
-| DEPENDS | OFF-19 |
+| WHY | Pausing stops scanning now; scans saved before it must not be lost, and must not get through while the pause lasts. |
+| DEPENDS | OFF-02 |
 | ACCOUNT | Léa; owner |
-| STEPS | 1. Léa offline: save scan A. 2. Owner: pause Léa. 3. Léa's phone still offline: save scan B (change nothing else). 4. Léa online. |
-| EXPECT | Scan A credits; scan B is "not added" or waits with the paused note, and never credits while she is paused. |
-| RESET | Unpause Léa. |
+| STEPS | 1. Léa offline: save a scan. 2. Owner: pause Léa. 3. Léa online, app open, wait 3 minutes. 4. Owner: unpause Léa. 5. Léa's app in the foreground again. |
+| EXPECT | Step 3: the scan stays waiting (paused note in the list), nothing credits. Step 5: it credits at its scan time, marked "made offline". You do NOT see it credited while she is paused. |
+| RESET | none |
 
 ### OFF-21: A late scan with no known location is placed, never lost [EDGE]
 
