@@ -35,12 +35,15 @@ time instead of the scan time.
 - The phone shows no name or balance offline (it has none). It knows the program type from the
   cached card design.
 - Offline sign-in: an employee who was signed in on this phone in the last 7 days can open the
-  app offline and scan. Their memberships, scannable locations and design are cached on every
-  online load.
+  app offline and scan. Their identity (user id, email), memberships, scannable locations and
+  design are cached, encrypted, on every online load. Never customer data.
 - The queue lives on the phone, encrypted with the existing session store, per employee,
   200 scans at most, kept 7 days.
-- Sending is automatic: on reconnect, on app open and foreground, oldest first, one at a time,
-  paused while a scan screen is open, backing off on 429.
+- Sending is automatic: on reconnect, on app open and foreground, and every 2 min while a run
+  ended "retry later", oldest first, one at a time, paused while a scan screen is open, only
+  with a live session owned by the queue's employee. A shop that answers "later" is skipped
+  for the rest of that run. 429 waits for `Retry-After` (1 s to 5 min; 20 s in the background),
+  at most 5 times per scan, then the run ends as "retry later".
 - Background sending (`expo-background-task`), best effort on top of the above: Android runs it
   about every 15 min when online; iOS runs it when iOS decides (often overnight on a charger)
   and never after the app is swiped away. Registered only while scans wait. One send loop, one
@@ -139,8 +142,11 @@ Scanner
   timeout whose check returns unknown offers "Save for later" with the same key.
 - AC11: Given waiting scans and the connection returns, then they are sent oldest first, one at a
   time, with their keys and `scanned_at`; 2xx (including replayed) removes them; 404, 409,
-  `SCAN_TOO_OLD`, `AMOUNT_REQUIRED`, `EARNING_CAP_REACHED` mark them not added with a reason;
-  5xx, network, 401, 403 keep them waiting; 429 pauses until `Retry-After`.
+  `SCAN_TOO_OLD`, `SCANNED_AT_INVALID`, `AMOUNT_REQUIRED`, `PROGRAM_TYPE_CHANGED`,
+  `EARNING_CAP_REACHED`, `LOCATION_*` (403 included) and any other 4xx mark them not added with
+  a reason; 5xx, timeout, 401, 402 and the other 403s (paused member, billing, removed) keep them
+  waiting; a network failure ends the run; 429 pauses until `Retry-After`. A phone clock more
+  than 5 min fast makes scans "not added" (`SCANNED_AT_INVALID`); accepted.
 - AC12: Given a scan screen is open, then sending pauses and resumes when it closes.
 - AC13: Given 200 waiting scans, then saving is refused with a reason; scans older than 7 days
   become not added (too old) and are never sent.
