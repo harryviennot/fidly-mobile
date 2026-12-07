@@ -204,7 +204,8 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 
 ### Decisions
 
-- Offline scanning becomes a business setting, on by default, owner and admin can switch it.
+- Offline scanning becomes a business setting, on by default, the owner can switch it (Settings
+  is owner-only; admins don't reach it).
   Settings explains the rules in plain lines (below). When it is off, phones stop offering it;
   scans already saved still count; the server refuses late scans made after the switch-off.
 - Activity marks every late scan "made offline", with the time it arrived.
@@ -232,7 +233,7 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 - Business object (dashboard GET and the scanner's memberships list): `settings.offline_scans_enabled`
   (bool, absent = true) and `settings.offline_scans_off_since` (ISO or null). Both are platform keys:
   the generic settings save can't write them, and a save that sends back what it read still works.
-- `PUT /businesses/{business_id}/offline-scanning` `{enabled}` → owner or admin → `{enabled, off_since}`.
+- `PUT /businesses/{business_id}/offline-scanning` `{enabled}` → owner only → `{enabled, off_since}`.
 - Late scan while the setting is off and `scanned_at >= off_since` → 422 `OFFLINE_SCANS_OFF`.
 - Activity rows: `offline: true` and `received_at` (ISO) on late scans; absent on live ones.
 
@@ -241,7 +242,7 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 - AC24: Given offline scanning is off since T, when a late scan made at T+1 min arrives, then 422
   `OFFLINE_SCANS_OFF` and nothing is written; a late scan made at T-1 min credits.
 - AC25: Given an owner turns the setting off then on, then `off_since` is set then cleared, and only
-  owners and admins can call the endpoint (a scanner gets 403); the generic settings save can't
+  the owner can call the endpoint (an admin or a scanner gets 403); the generic settings save can't
   change either key and still succeeds when it echoes them back.
 - AC26: Given a member removed at T, when their late scan made at T-1 h arrives with their session,
   then it credits under their name with placement by the rule above; made at T+1 min → 403, nothing
@@ -252,8 +253,9 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 - AC28: Given a daily limit of 1, a customer stamped online today, and a late scan from yesterday
   with yesterday empty, then `EARNING_CAP_REACHED`; with today empty and yesterday full, the same;
   with both empty, it credits; a partial fit credits the smaller room.
-- AC29: Activity shows "made offline" and the arrival time (viewer's time zone) on late scans only.
-- AC30: Settings shows the switch and the rules to owners and admins, in en, fr, es, pl; turning it
+- AC29: Activity and a customer's history show "made offline" and the arrival time (viewer's time
+  zone) on late scans only.
+- AC30: Settings shows the switch and the rules to the owner, in en, fr, es, pl; turning it
   off asks nothing, takes effect at once, and the rules text stays visible.
 - AC31: Given the setting is off for the shop, then the scanner offers no offline screen and no
   "Save for later" (the old error shows); saved scans still send; `OFFLINE_SCANS_OFF` → not added
