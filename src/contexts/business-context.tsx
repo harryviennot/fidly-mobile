@@ -10,10 +10,15 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { useAuth } from "./auth-context";
+import { getScannableLocations } from "../api/locations";
 import { getUserMemberships } from "../api/memberships";
 import { createSelectionOwner, isMembershipsResolved } from "./business-selection";
 import { identityStore } from "@/lib/auth/native-identity";
-import { loadMemberships, type LoadFailure } from "@/lib/offline/identity/load-with-cache";
+import {
+  loadMemberships,
+  prefetchScannableLocations,
+  type LoadFailure,
+} from "@/lib/offline/identity/load-with-cache";
 import type { Business, Membership } from "../types/api";
 
 const SELECTED_BUSINESS_KEY = "selected_business_id";
@@ -148,11 +153,14 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         ? data.find((m) => m.business_id === storedBusinessId)
         : null;
 
+      let selectedId: string | null = null;
       if (storedMembership) {
+        selectedId = storedMembership.business_id;
         setCurrentMembership(storedMembership);
         setCurrentBusiness(storedMembership.business ?? null);
       } else if (data.length === 1) {
         // Auto-select if only one business
+        selectedId = data[0].business_id;
         setCurrentMembership(data[0]);
         setCurrentBusiness(data[0].business ?? null);
         if (data[0].business_id) {
@@ -163,6 +171,19 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         setCurrentBusiness(null);
         setCurrentMembership(null);
         await removeStoredBusinessId();
+      }
+
+      // Every shop's locations are remembered, so any of them scans offline
+      // later. The selected shop's are loaded by the location screen.
+      if (result.source === "network") {
+        void prefetchScannableLocations({
+          userId,
+          memberships: data,
+          except: selectedId,
+          fetch: getScannableLocations,
+          identity: identityStore,
+          canRecord: () => latest.current.userId === userId,
+        });
       }
     } catch {
       if (!silent) setError("other");

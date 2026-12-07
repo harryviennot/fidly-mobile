@@ -218,6 +218,14 @@ export interface BusinessLogoChip {
   background: string;
 }
 
+/** The business settings the scanner reads; the server may send more keys. */
+export interface BusinessSettings extends Record<string, unknown> {
+  /** Whether employees may scan with no connection. Absent means on; only `false` turns it off. */
+  offline_scans_enabled?: boolean;
+  /** When it was turned off (ISO), or null while it is on. */
+  offline_scans_off_since?: string | null;
+}
+
 export interface Business {
   id: string;
   name: string;
@@ -229,7 +237,7 @@ export interface Business {
   // Null or absent when no chip has been built.
   logo_chip?: BusinessLogoChip | null;
   subscription_tier: string;
-  settings: Record<string, unknown>;
+  settings: BusinessSettings;
   // Billing fields the backend already sends inside `membership.business`.
   billing_status?: string;
   requires_card_upfront?: boolean;

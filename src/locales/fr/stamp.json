@@ -58,6 +58,7 @@
     "slowNetwork": "Réseau lent, envoi en cours.",
     "confirming": "On vérifie si c'est enregistré.",
     "offline": "Pas de connexion pour le moment. Vous pouvez réessayer, rien ne sera compté deux fois.",
+    "offlineOff": "Pas de connexion pour le moment, et ce commerce a désactivé le scan hors connexion. Scannez à nouveau dès que la connexion revient.",
     "timedOut": "Rien n'a été enregistré. Réessayez."
   },
   "rewardsBadge_one": "1 récompense à utiliser",

@@ -5,7 +5,13 @@ import type { Membership, ScannableLocationsResponse } from "../../../types/api"
 import { memoryStorage } from "../../auth/fake-supabase";
 import { refused, NOW } from "../fake-phone";
 import { createIdentityStore } from "./identity-store";
-import { loadMemberships, loadScannableLocations } from "./load-with-cache";
+import {
+  PREFETCH_CONCURRENCY,
+  PREFETCH_MAX_SHOPS,
+  loadMemberships,
+  loadScannableLocations,
+  prefetchScannableLocations,
+} from "./load-with-cache";
 
 const membership = (businessId: string): Membership => ({
   id: `m-${businessId}`,
@@ -209,5 +215,165 @@ describe("the locations a shop lets this employee scan at", () => {
     });
 
     expect(result).toEqual({ ok: false, failure: "other" });
+  });
+});
+
+describe("the locations of every shop the employee belongs to", () => {
+  const shops = ["biz-1", "biz-2", "biz-3"];
+  const answerFor = (businessId: string): ScannableLocationsResponse => ({
+    ...locations,
+    locations: [{ ...locations.locations[0], id: `loc-${businessId}`, business_id: businessId }],
+  });
+
+  /** The shop list as an online load leaves it: remembered, not awaited. */
+  async function onlineLoad(identity: ReturnType<typeof phone>["identity"], ids: string[]) {
+    const result = await loadMemberships({
+      userId: "user-a",
+      offline: false,
+      fetch: async () => ids.map(membership),
+      identity,
+    });
+    if (!result.ok) throw new Error("the shop list did not load");
+    return result.data;
+  }
+
+  it("are all remembered after an online load, so any shop scans offline later", async () => {
+    const { identity } = phone();
+    const memberships = await onlineLoad(identity, shops);
+
+    await prefetchScannableLocations({
+      userId: "user-a",
+      memberships,
+      fetch: async (businessId) => answerFor(businessId),
+      identity,
+    });
+
+    expect(Object.keys((await identity.load("user-a"))?.locations ?? {}).sort()).toEqual(shops);
+    // The phone then opens the shop it never selected with no connection.
+    const second = await loadScannableLocations({
+      userId: "user-a",
+      businessId: "biz-2",
+      offline: true,
+      fetch: failing(unreachableError()),
+      identity,
+    });
+    expect(second).toEqual({ ok: true, data: answerFor("biz-2"), source: "cache" });
+  });
+
+  it("leaves out the shop the screen is already loading itself", async () => {
+    const { identity } = phone();
+    const memberships = await onlineLoad(identity, shops);
+    const asked: string[] = [];
+
+    await prefetchScannableLocations({
+      userId: "user-a",
+      memberships,
+      except: "biz-2",
+      fetch: async (businessId) => {
+        asked.push(businessId);
+        return answerFor(businessId);
+      },
+      identity,
+    });
+
+    expect(asked.sort()).toEqual(["biz-1", "biz-3"]);
+  });
+
+  it.each([
+    ["a shop that cannot be reached", () => failing(unreachableError())],
+    ["a shop that answers no", () => failing(refused(403, "ACCESS_DENIED"))],
+    ["a shop that fails", () => failing(refused(500))],
+    ["a shop that times out", () => failing(timeoutError())],
+  ])("goes on with the others after %s, and says nothing", async (_why, failure) => {
+    const { identity } = phone();
+    const memberships = await onlineLoad(identity, shops);
+
+    await expect(
+      prefetchScannableLocations({
+        userId: "user-a",
+        memberships,
+        fetch: (businessId) => (businessId === "biz-2" ? failure()() : Promise.resolve(answerFor(businessId))),
+        identity,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(Object.keys((await identity.load("user-a"))?.locations ?? {}).sort()).toEqual(["biz-1", "biz-3"]);
+  });
+
+  it("keeps what the phone already remembers for a shop that fails this time", async () => {
+    const { identity } = phone();
+    const memberships = await onlineLoad(identity, shops);
+    await identity.recordLocations("user-a", "biz-2", answerFor("biz-2"));
+
+    await prefetchScannableLocations({ userId: "user-a", memberships, fetch: failing(refused(500)), identity });
+
+    expect((await identity.load("user-a"))?.locations["biz-2"]).toEqual(answerFor("biz-2"));
+  });
+
+  it("asks a few shops at a time and never more than the cap, for an employee on many teams", async () => {
+    const { identity } = phone();
+    const many = Array.from({ length: PREFETCH_MAX_SHOPS + 10 }, (_, i) => `biz-${i}`);
+    const memberships = await onlineLoad(identity, many);
+    let inFlight = 0;
+    let peak = 0;
+    const asked: string[] = [];
+
+    await prefetchScannableLocations({
+      userId: "user-a",
+      memberships,
+      fetch: async (businessId) => {
+        asked.push(businessId);
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        inFlight -= 1;
+        return answerFor(businessId);
+      },
+      identity,
+    });
+
+    expect(asked).toHaveLength(PREFETCH_MAX_SHOPS);
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(PREFETCH_CONCURRENCY);
+  });
+
+  it("remembers nothing for someone who has signed out while it ran, and stops asking", async () => {
+    const { identity } = phone();
+    const memberships = await onlineLoad(identity, [...shops, "biz-4", "biz-5", "biz-6"]);
+    let signedIn = true;
+    const asked: string[] = [];
+
+    await prefetchScannableLocations({
+      userId: "user-a",
+      memberships,
+      fetch: async (businessId) => {
+        asked.push(businessId);
+        signedIn = false;
+        return answerFor(businessId);
+      },
+      identity,
+      canRecord: () => signedIn,
+    });
+
+    expect((await identity.load("user-a"))?.locations).toEqual({});
+    // Only the requests already under way when they left; nothing new starts.
+    expect(asked.length).toBeLessThanOrEqual(PREFETCH_CONCURRENCY);
+  });
+
+  it("does nothing for an employee on no team", async () => {
+    const { identity } = phone();
+    let asked = 0;
+
+    await prefetchScannableLocations({
+      userId: "user-a",
+      memberships: [],
+      fetch: async () => {
+        asked += 1;
+        return locations;
+      },
+      identity,
+    });
+
+    expect(asked).toBe(0);
   });
 });

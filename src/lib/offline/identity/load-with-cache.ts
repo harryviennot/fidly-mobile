@@ -102,3 +102,50 @@ export function loadScannableLocations({
     },
   });
 }
+
+/** How many shops' locations are asked for at once. */
+export const PREFETCH_CONCURRENCY = 3;
+
+/** The most shops one online load remembers locations for. */
+export const PREFETCH_MAX_SHOPS = 20;
+
+/**
+ * After an online shop-list load, remembers the scannable locations of the
+ * shops the employee belongs to (all but `except`, which the location screen
+ * loads itself), so any of them can be scanned offline later. A few at a time,
+ * at most `PREFETCH_MAX_SHOPS`; a shop that fails is skipped and keeps what the
+ * phone already remembers for it. Never throws.
+ */
+export async function prefetchScannableLocations({
+  userId,
+  memberships,
+  except,
+  fetch,
+  identity,
+  canRecord = () => true,
+}: {
+  userId: string;
+  memberships: Membership[];
+  except?: string | null;
+  fetch: (businessId: string) => Promise<ScannableLocationsResponse>;
+  identity: IdentityStore;
+  canRecord?: () => boolean;
+}): Promise<void> {
+  const queue = [...new Set(memberships.map((m) => m.business_id))]
+    .filter((businessId) => businessId !== except)
+    .slice(0, PREFETCH_MAX_SHOPS);
+
+  async function worker(): Promise<void> {
+    for (let businessId = queue.shift(); businessId !== undefined; businessId = queue.shift()) {
+      if (!canRecord()) return;
+      try {
+        const response = await fetch(businessId);
+        if (canRecord()) await identity.recordLocations(userId, businessId, response);
+      } catch {
+        // Quiet on purpose: the shop is scanned online as usual, and the next online load tries again.
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(PREFETCH_CONCURRENCY, queue.length) }, worker));
+}

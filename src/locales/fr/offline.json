@@ -45,6 +45,7 @@
     "key_conflict": "Déjà utilisé pour un autre scan",
     "program_changed": "Le commerce est passé des tampons aux points, ou l'inverse",
     "location_not_allowed": "Vous ne pouvez pas scanner à cet emplacement",
+    "offline_off": "Le scan hors connexion a été désactivé pour ce commerce",
     "rejected": "Refusé par le serveur"
   },
   "note": {

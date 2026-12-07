@@ -45,6 +45,7 @@
     "key_conflict": "Ya se usó para otro escaneo",
     "program_changed": "El comercio cambió entre sellos y puntos",
     "location_not_allowed": "No puedes escanear en este establecimiento",
+    "offline_off": "El escaneo sin conexión se desactivó para este comercio",
     "rejected": "El servidor lo rechazó"
   },
   "note": {

@@ -83,6 +83,32 @@ describe("what the status strip says", () => {
   });
 });
 
+describe("the strip in a shop that turned offline scanning off", () => {
+  const noSaving = { ...idle, canSave: false };
+
+  it("does not tell an offline phone that scans save, because nothing does", () => {
+    expect(stripState({ ...noSaving, online: false })).toEqual({ kind: "hidden" });
+  });
+
+  it("still says offline and how many scans are saved while earlier ones wait on the phone", () => {
+    expect(stripState({ ...noSaving, online: false, waiting: 3 })).toEqual({ kind: "offline", waiting: 3 });
+  });
+
+  it("still shows a not-added warning on an offline phone", () => {
+    expect(stripState({ ...noSaving, online: false, notAdded: 2 })).toEqual({ kind: "not_added", notAdded: 2 });
+  });
+
+  it("sends and counts the same as everywhere else", () => {
+    expect(stripState({ ...noSaving, waiting: 4 })).toEqual({ kind: "waiting", waiting: 4 });
+    expect(stripState({ ...noSaving, sentFlash: 2 })).toEqual({ kind: "sent", count: 2 });
+  });
+
+  it("says offline for a phone that can save, with or without the field", () => {
+    expect(stripState({ ...idle, online: false, canSave: true })).toEqual({ kind: "offline", waiting: 0 });
+    expect(stripState({ ...idle, online: false })).toEqual({ kind: "offline", waiting: 0 });
+  });
+});
+
 describe("whether tapping the strip has anything to list", () => {
   it.each([
     ["offline with nothing saved", 0, 0, false],

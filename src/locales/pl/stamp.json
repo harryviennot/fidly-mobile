@@ -58,6 +58,7 @@
     "slowNetwork": "Wolna sieć, wysyłanie trwa.",
     "confirming": "Sprawdzamy, czy się zapisało.",
     "offline": "Brak połączenia. Spróbuj ponownie, nic nie zostanie policzone dwa razy.",
+    "offlineOff": "Brak połączenia, a ta firma wyłączyła skanowanie bez połączenia. Zeskanuj ponownie, gdy połączenie wróci.",
     "timedOut": "Nic nie zostało zapisane. Spróbuj ponownie."
   },
   "rewardsBadge_one": "1 nagroda do odebrania",

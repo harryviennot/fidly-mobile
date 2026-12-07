@@ -18,9 +18,11 @@ import {
 import * as Haptics from "expo-haptics";
 import { DURATION, EASE_OUT } from "@/constants/motion";
 import { UNLOCK_AMBER, UNLOCK_TINT, SUCCESS_GREEN } from "@/components/confirmation/palette";
+import { useBusiness } from "@/contexts/business-context";
 import { useOfflineQueue } from "@/contexts/offline-queue-context";
 import { useTheme } from "@/contexts/theme-context";
 import { useConnectivity } from "@/hooks/useConnectivity";
+import { offlineAllowed } from "@/lib/offline/offline-setting";
 import { stripCanOpen, stripState, type StripState } from "@/lib/offline/queue/strip-state";
 import { withOpacity } from "@/utils/colors";
 import { selectPluralForm } from "@/utils/plural";
@@ -38,6 +40,8 @@ export function OfflineStatusStrip() {
   const { theme } = useTheme();
   const { isOnline } = useConnectivity();
   const queue = useOfflineQueue();
+  const { currentBusiness } = useBusiness();
+  const canSave = offlineAllowed(currentBusiness);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const state = useMemo(
@@ -48,8 +52,9 @@ export function OfflineStatusStrip() {
         notAdded: queue.notAdded.length,
         progress: queue.progress,
         sentFlash: queue.sentFlash,
+        canSave,
       }),
-    [isOnline, queue.waitingCount, queue.notAdded.length, queue.progress, queue.sentFlash],
+    [isOnline, queue.waitingCount, queue.notAdded.length, queue.progress, queue.sentFlash, canSave],
   );
 
   // The row keeps its last content while it folds away.

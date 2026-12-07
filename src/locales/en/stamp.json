@@ -58,6 +58,7 @@
     "slowNetwork": "Slow network, still sending.",
     "confirming": "Checking if it went through.",
     "offline": "No connection right now. Trying again is safe, nothing can be counted twice.",
+    "offlineOff": "No connection right now, and this shop has turned off offline scanning. Scan again once you're back online.",
     "timedOut": "Nothing was recorded. Try again."
   },
   "rewardsBadge_one": "1 reward to redeem",
