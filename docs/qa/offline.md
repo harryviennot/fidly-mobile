@@ -306,6 +306,17 @@ Not run.
 | EXPECT | The scan credits; its location is Marion's only assigned location if she has one, else empty. You do NOT see "not added" for a location reason. |
 | RESET | none |
 
+### OFF-22: Offline scanning turned off for one employee [CORE]
+
+| Field | Content |
+|---|---|
+| WHY | An owner who doesn't trust one employee offline yet must be able to switch it off for that person only, without touching the rest of the team. |
+| DEPENDS | OFF-17 |
+| ACCOUNT | Owner in the dashboard; Léa on the phone; a second Patoune scanner if one exists, else skip step 4 |
+| STEPS | 1. Léa offline: save one scan. 2. Owner: Team → Léa → offline scanning off. 3. Léa online once, then offline: scan a card. 4. Another employee offline: scan a card. 5. Léa online; let step 1's scan send. 6. As an admin (Lustre's `driss@lustre.seed.stampeo.app`), open Team. |
+| EXPECT | Step 3: no offline screen for Léa. Step 4: the other employee still gets it. Step 5: the scan saved before the switch-off credits. Step 6: the admin sees no offline switch. With the shop's own switch off (OFF-17), Léa's switch shows off and can't be changed. |
+| RESET | Turn Léa's switch back on. |
+
 ---
 
 ## Execution rules (for the testing agent)
