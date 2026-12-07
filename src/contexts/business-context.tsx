@@ -173,8 +173,9 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         await removeStoredBusinessId();
       }
 
-      // Every shop's locations are remembered, so any of them scans offline
-      // later. The selected shop's are loaded by the location screen.
+      // The other shops' locations are remembered too (up to the prefetch's
+      // cap), so those shops scan offline later. The selected shop's are
+      // loaded by the location screen.
       if (result.source === "network") {
         void prefetchScannableLocations({
           userId,

@@ -2,9 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { unreachableError } from "../../api/errors";
 import type { Business, Membership } from "../../types/api";
-import { memoryStorage } from "../auth/fake-supabase";
-import { NOW } from "./fake-phone";
-import { createIdentityStore } from "./identity/identity-store";
+import { fakeIdentityStore } from "./fake-phone";
 import { loadMemberships } from "./identity/load-with-cache";
 import { offlineAllowed } from "./offline-setting";
 
@@ -75,23 +73,34 @@ describe("the owner's switch for one employee", () => {
   });
 });
 
-describe("the setting a phone remembers", () => {
-  const membership = (business: Business): Membership => ({
-    id: "m-1",
-    user_id: "user-a",
-    business_id: business.id,
-    role: "scanner",
-    business,
-  });
+describe.each([
+  ["the shop's switch", "shop"],
+  ["the employee's own switch", "employee"],
+] as const)("%s as a phone remembers it", (_name, which) => {
+  const OFF_SINCE = "2026-12-10T09:00:00Z";
 
-  it("is the last value the server gave, used when the app opens with no connection", async () => {
-    const identity = createIdentityStore({ storage: memoryStorage(), now: () => NOW, report: () => {} });
-    const off = shop({ offline_scans_enabled: false, offline_scans_off_since: "2026-12-10T09:00:00Z" });
+  /** The shop list with this switch on or off, the other one left on. */
+  const team = (enabled: boolean): Membership[] => {
+    const offSince = enabled ? {} : { offline_scans_off_since: OFF_SINCE };
+    const business = shop({ offline_scans_enabled: which === "shop" ? enabled : true, ...(which === "shop" ? offSince : {}) });
+    return [
+      {
+        id: "m-1",
+        user_id: "user-a",
+        business_id: business.id,
+        role: "scanner",
+        business,
+        ...(which === "employee" ? { offline_scans_enabled: enabled, ...offSince } : {}),
+      },
+    ];
+  };
+  const allowedFor = (memberships: Membership[] | undefined) =>
+    offlineAllowed(memberships?.[0]?.business, memberships?.[0]);
 
-    // Online: the shop list arrives with the setting and is remembered.
-    await loadMemberships({ userId: "user-a", offline: false, fetch: async () => [membership(off)], identity });
+  it("is the last value the server gave, used when the connection drops and on a cold start", async () => {
+    const identity = fakeIdentityStore();
+    await loadMemberships({ userId: "user-a", offline: false, fetch: async () => team(false), identity });
 
-    // Later, no connection: the remembered list still carries it.
     const lateOffline = await loadMemberships({
       userId: "user-a",
       offline: false,
@@ -100,71 +109,29 @@ describe("the setting a phone remembers", () => {
       },
       identity,
     });
-    // And again as a cold start offline session.
     const coldStart = await loadMemberships({ userId: "user-a", offline: true, fetch: async () => [], identity });
 
     for (const result of [lateOffline, coldStart]) {
       expect(result).toMatchObject({ ok: true, source: "cache" });
-      expect(result.ok && offlineAllowed(result.data[0].business)).toBe(false);
+      expect(allowedFor(result.ok ? result.data : undefined)).toBe(false);
     }
   });
 
+  it("keeps the time it was turned off with the remembered shop list", async () => {
+    const identity = fakeIdentityStore();
+    await loadMemberships({ userId: "user-a", offline: false, fetch: async () => team(false), identity });
+
+    const [remembered] = (await identity.load("user-a"))?.memberships ?? [];
+    const offSince = which === "shop" ? remembered.business?.settings.offline_scans_off_since : remembered.offline_scans_off_since;
+    expect(offSince).toBe(OFF_SINCE);
+  });
+
   it("is refreshed by the next online load, so turning it back on reaches the phone", async () => {
-    const identity = createIdentityStore({ storage: memoryStorage(), now: () => NOW, report: () => {} });
-    await identity.recordMemberships({ userId: "user-a" }, [membership(shop({ offline_scans_enabled: false }))]);
+    const identity = fakeIdentityStore();
+    await identity.recordMemberships({ userId: "user-a" }, team(false));
 
-    await loadMemberships({
-      userId: "user-a",
-      offline: false,
-      fetch: async () => [membership(shop({ offline_scans_enabled: true }))],
-      identity,
-    });
+    await loadMemberships({ userId: "user-a", offline: false, fetch: async () => team(true), identity });
 
-    const remembered = (await identity.load("user-a"))?.memberships[0].business;
-    expect(offlineAllowed(remembered)).toBe(true);
-  });
-});
-
-describe("the employee's own switch a phone remembers", () => {
-  it("is kept with the shop list and used when the app opens with no connection", async () => {
-    const identity = createIdentityStore({ storage: memoryStorage(), now: () => NOW, report: () => {} });
-    const business = shop({ offline_scans_enabled: true });
-    const switchedOff: Membership = {
-      id: "m-1",
-      user_id: "user-a",
-      business_id: business.id,
-      role: "scanner",
-      business,
-      offline_scans_enabled: false,
-      offline_scans_off_since: "2026-12-10T09:00:00Z",
-    };
-
-    await loadMemberships({ userId: "user-a", offline: false, fetch: async () => [switchedOff], identity });
-    const coldStart = await loadMemberships({ userId: "user-a", offline: true, fetch: async () => [], identity });
-
-    expect(coldStart).toMatchObject({ ok: true, source: "cache" });
-    const remembered = coldStart.ok ? coldStart.data[0] : undefined;
-    expect(remembered?.offline_scans_enabled).toBe(false);
-    expect(remembered?.offline_scans_off_since).toBe("2026-12-10T09:00:00Z");
-    expect(offlineAllowed(remembered?.business, remembered)).toBe(false);
-  });
-
-  it("is refreshed by the next online load, so switching it back on reaches the phone", async () => {
-    const identity = createIdentityStore({ storage: memoryStorage(), now: () => NOW, report: () => {} });
-    const business = shop({});
-    const membership = (enabled: boolean): Membership => ({
-      id: "m-1",
-      user_id: "user-a",
-      business_id: business.id,
-      role: "scanner",
-      business,
-      offline_scans_enabled: enabled,
-    });
-    await identity.recordMemberships({ userId: "user-a" }, [membership(false)]);
-
-    await loadMemberships({ userId: "user-a", offline: false, fetch: async () => [membership(true)], identity });
-
-    const remembered = (await identity.load("user-a"))?.memberships[0];
-    expect(offlineAllowed(remembered?.business, remembered)).toBe(true);
+    expect(allowedFor((await identity.load("user-a"))?.memberships)).toBe(true);
   });
 });

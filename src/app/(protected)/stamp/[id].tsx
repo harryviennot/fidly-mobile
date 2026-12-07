@@ -84,8 +84,9 @@ function ConfirmationRoute() {
       return;
     }
     // No connection: there is no customer to load, and waiting on a timeout
-    // would only delay the offline screen. A shop with offline scanning off
-    // has no offline screen, so the load is tried and its error says why.
+    // would only delay the offline screen. With offline scanning off (the
+    // shop's switch or their own) there is no offline screen, so the load is
+    // tried and its error says why.
     if (offlineQueue.enabled && offlineOn && !isOnline) {
       setLoading(false);
       return;

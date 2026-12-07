@@ -39,7 +39,7 @@
   },
   "reason": {
     "too_old": "Starszy niż 7 dni",
-    "time_invalid": "Zegar w telefonie pokazywał złą godzinę",
+    "time_invalid": "Zegar w telefonie pokazywał złą godzinę albo skan zrobiono przed dołączeniem do tej firmy",
     "card_not_found": "To nie jest karta z tej firmy",
     "limit_reached": "Klient osiągnął już limit",
     "key_conflict": "Już użyty przy innym skanie",

@@ -39,7 +39,7 @@
   },
   "reason": {
     "too_old": "Plus de 7 jours",
-    "time_invalid": "L'heure du téléphone était décalée",
+    "time_invalid": "L'heure du téléphone était décalée, ou le scan a été fait avant votre arrivée dans ce commerce",
     "card_not_found": "Ce n'est pas une carte de ce commerce",
     "limit_reached": "Le client avait atteint sa limite",
     "key_conflict": "Déjà utilisé pour un autre scan",
