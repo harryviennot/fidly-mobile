@@ -10,16 +10,7 @@
  * The encryption itself lives in ./encrypted-store.
  */
 import { Platform } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as SecureStore from "expo-secure-store";
-import * as Crypto from "expo-crypto";
-import { createEncryptedStore } from "./encrypted-store";
-
-const nativeStore = createEncryptedStore({
-  keys: SecureStore,
-  data: AsyncStorage,
-  randomBytes: Crypto.getRandomBytes,
-});
+import { nativeEncryptedStore as nativeStore } from "./native-encrypted-store";
 
 export class LargeSecureStore {
   async getItem(key: string): Promise<string | null> {

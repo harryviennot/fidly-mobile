@@ -12,6 +12,7 @@ import { AppState, Platform } from "react-native";
 import Constants from "expo-constants";
 import { LargeSecureStore } from "./auth/large-secure-store";
 import { trackAccessToken } from "./auth/auth-listener";
+import { createSessionRefresher } from "./auth/session-refresh";
 import { sessionStorageKey, signOutThisDevice } from "./auth/sign-out";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -70,8 +71,8 @@ function setCookie(name: string, value: string, options: CookieOptions) {
   document.cookie = cookie;
 }
 
-const nativeAuthStorage = new LargeSecureStore();
-const nativeSessionKey = sessionStorageKey(supabaseUrl);
+export const nativeAuthStorage = new LargeSecureStore();
+export const nativeSessionKey = sessionStorageKey(supabaseUrl);
 
 export const supabase: SupabaseClient =
   Platform.OS === "web"
@@ -104,6 +105,23 @@ if (Platform.OS !== "web") {
       supabase.auth.stopAutoRefresh();
     }
   });
+}
+
+/**
+ * The one refresh of the session every part of the app shares: the 401 retry of
+ * API calls, the session controller, and anything waiting for a live session.
+ * Do not call `supabase.auth.refreshSession()` elsewhere: two refreshes from one
+ * refresh token sign the employee out.
+ */
+export const sessionRefresher = createSessionRefresher(supabase);
+
+/**
+ * Resolves true once the app holds a real session (refreshing it first if it
+ * must), false when there is none or it cannot be had within `patienceMs`. A
+ * sender holds its sends until this is true so no scan goes out without a token.
+ */
+export function ensureLiveSession(patienceMs?: number): Promise<boolean> {
+  return sessionRefresher.ensureLiveSession(patienceMs);
 }
 
 // Module-level token cache, read synchronously by getAuthHeaders(). Avoids

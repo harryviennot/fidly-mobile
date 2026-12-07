@@ -13,6 +13,24 @@ export interface FakeSupabaseOptions {
   lifetime?: number;
   /** Answers `POST /logout` in place of a 204. */
   logout?: () => Promise<Response>;
+  /** Switches a test flips while the client is running. */
+  conditions?: FakeConditions;
+}
+
+/** What the fake server is doing right now. */
+export interface FakeConditions {
+  /** Every request fails before it leaves the phone, as with no network. */
+  offline: boolean;
+  /** Refresh requests answer 400 `invalid_grant`, as for a revoked refresh token. */
+  refreshRefused: boolean;
+  /** Refresh requests take this long to answer, as on a slow first launch. */
+  refreshDelayMs: number;
+  /** Refresh requests that reached the server (counted, answered or not). */
+  refreshRequests: number;
+}
+
+export function fakeConditions(initial: Partial<FakeConditions> = {}): FakeConditions {
+  return { offline: false, refreshRefused: false, refreshDelayMs: 0, refreshRequests: 0, ...initial };
 }
 
 function json(body: unknown, status = 200) {
@@ -26,7 +44,7 @@ function json(body: unknown, status = 200) {
  * Issues a fresh token pair on every sign-in and refresh, and refuses a refresh
  * token that was already exchanged, the way GoTrue rotates them.
  */
-export function fakeSupabase({ lifetime = 3600, logout }: FakeSupabaseOptions = {}) {
+export function fakeSupabase({ lifetime = 3600, logout, conditions }: FakeSupabaseOptions = {}) {
   let issued = 0;
   const exchanged = new Set<string>();
 
@@ -44,8 +62,17 @@ export function fakeSupabase({ lifetime = 3600, logout }: FakeSupabaseOptions = 
 
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = input instanceof Request ? input.url : String(input);
+    if (conditions?.offline) throw new TypeError("Network request failed");
     if (url.includes("grant_type=password")) return issue();
     if (url.includes("grant_type=refresh_token")) {
+      if (conditions) conditions.refreshRequests += 1;
+      if (conditions?.refreshDelayMs) await new Promise((resolve) => setTimeout(resolve, conditions.refreshDelayMs));
+      if (conditions?.refreshRefused) {
+        return json(
+          { error: "invalid_grant", error_description: "Invalid Refresh Token: Refresh Token Not Found" },
+          400
+        );
+      }
       const { refresh_token } = JSON.parse(String(init?.body ?? "{}"));
       if (exchanged.has(refresh_token)) {
         return json(
@@ -81,7 +108,7 @@ export type MemoryStorage = ReturnType<typeof memoryStorage>;
 
 /** A supabase-js client configured like the scanner's native one. */
 export function scannerClient(
-  storage: MemoryStorage,
+  storage: Pick<MemoryStorage, "getItem" | "setItem" | "removeItem">,
   fetch: ReturnType<typeof fakeSupabase>
 ): SupabaseClient {
   return createClient(TEST_SUPABASE_URL, "anon-key", {

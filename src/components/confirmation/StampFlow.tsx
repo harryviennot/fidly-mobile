@@ -44,6 +44,9 @@ import { HeldRewardsList } from "@/components/confirmation/HeldRewardsList";
 import { LevelUpNote } from "@/components/levels/LevelUpNote";
 import { PerkCallout } from "@/components/levels/PerkCallout";
 import { useLevelUpSuccess } from "@/components/levels/useLevelUpSuccess";
+import { SaveForLaterButton } from "@/components/offline/SaveForLaterButton";
+import { useOfflineSave, type AttemptStart } from "@/components/offline/useOfflineSave";
+import { useScanGuards } from "@/components/offline/useScanGuards";
 import type { BankedReward, Customer, StampResponse } from "@/types/api";
 import { PressableScale } from "@/components/PressableScale";
 import { ConfirmationScaffold } from "./ConfirmationScaffold";
@@ -82,6 +85,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   const { selectedLocation } = useLocation();
   const billingGate = useBillingGate();
   const { theme, design, refreshTheme } = useTheme();
+  const offline = useOfflineSave({ action: "stamp", businessId, enrollmentId });
+  const { clearOffer } = offline;
+  const guards = useScanGuards({ businessId, enrollmentId });
 
   const [stamping, setStamping] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
@@ -174,6 +180,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // locked. Backing out mid-request and rescanning would mint a NEW key, which
   // is the one double-credit the idempotency key cannot close.
   const inFlight = phase !== "idle";
+  // Reward controls also go dead when the connection drops under this screen.
+  const redeemLocked = inFlight || guards.rewardsLocked;
   const hintKey = hintKeyForPhase(phase);
 
   // The route reads this to turn off the swipe-back gesture and swallow the
@@ -206,7 +214,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // still worth reading.
   useEffect(() => {
     setRetry((current) => (current?.kind === "stamp" ? null : current));
-  }, [quantity]);
+    clearOffer();
+  }, [quantity, clearOffer]);
 
   // Explicit plural key selection: we know the count, so never show a "(s)"
   // guess. (The form is picked in JS rather than by i18next, whose resolver is
@@ -287,11 +296,13 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
     };
 
     if (!writeLock.tryAcquire()) return;
+    const attempt = { startedAt: Date.now(), override };
     try {
       setStamping(true);
       setPhase("submitting");
       setError(null);
       setRetry(null);
+      clearOffer();
       // This attempt is its own: a previous one having been merely confirmed
       // must not put "already counted" on top of a fresh success.
       setAlreadyCounted(false);
@@ -340,7 +351,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       // employee next returns to the lobby, so it never interrupts scanning.
       markScanCompleted();
     } catch (err) {
-      await handleAddFailure(err, before, fingerprint);
+      await handleAddFailure(err, before, fingerprint, attempt);
     } finally {
       writeLock.release();
       setStamping(false);
@@ -357,9 +368,17 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   async function handleAddFailure(
     err: unknown,
     before: ReconcileTarget,
-    fingerprint: string
+    fingerprint: string,
+    attempt: AttemptStart
   ) {
     const failure = classifyMutationFailure(err);
+    // What the offline queue needs to send this same request later.
+    const unsent = {
+      clientKey: clientKeys.current[fingerprint],
+      quantity,
+      startedAt: attempt.startedAt,
+      capOverride: attempt.override,
+    };
 
     if (failure === "timeout") {
       // Sent, never answered. It may have landed, so ask before saying anything.
@@ -378,13 +397,17 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       // the copy promises only that trying again is safe.
       setError(t(recoveryErrorKey(verdict) as never));
       setRetry({ kind: "stamp" });
+      // The check failed too: the employee may save it for later under the same key.
+      await offline.onFailure({ ...unsent, failure, verdict });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     if (failure === "offline") {
-      // Nothing left the phone, so there is nothing to reconcile.
-      setError(t("errors.offline"));
+      // Nothing left the phone, so there is nothing to reconcile: save it.
+      const outcome = await offline.onFailure({ ...unsent, failure });
+      if (outcome.kind === "saved") return;
+      setError(outcome.kind === "refused" ? outcome.message : t("errors.offline"));
       setRetry({ kind: "stamp" });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
@@ -815,23 +838,26 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // Shared redeem CTA (same look everywhere; press-scale + medium haptic).
   // Locked while any write is in flight, a stamp included.
   const renderRedeemButton = () => (
-    <PressableScale
-      style={[styles.redeemButton, inFlight && styles.buttonDisabled]}
-      haptic="medium"
-      onPress={() => handleRedeemReward()}
-      disabled={inFlight}
-    >
-      {redeeming ? (
-        <ActivityIndicator color="#fff" />
-      ) : (
-        <>
-          <Gift size={24} color="#fff" weight="bold" />
-          <Text style={styles.redeemButtonText}>
-            {retriesDefaultRedeem ? tCommon("retry") : t("redeemReward")}
-          </Text>
-        </>
-      )}
-    </PressableScale>
+    <>
+      <PressableScale
+        style={[styles.redeemButton, redeemLocked && styles.buttonDisabled]}
+        haptic="medium"
+        onPress={() => handleRedeemReward()}
+        disabled={redeemLocked}
+      >
+        {redeeming ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <>
+            <Gift size={24} color="#fff" weight="bold" />
+            <Text style={styles.redeemButtonText}>
+              {retriesDefaultRedeem ? tCommon("retry") : t("redeemReward")}
+            </Text>
+          </>
+        )}
+      </PressableScale>
+      {guards.rewardsNote}
+    </>
   );
 
   /** The count-up counter + the card, shared by every success state. */
@@ -844,6 +870,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       <StampGrid total={totalStamps} filled={to} popCount={popCount} />
     </>
   );
+
+  // The scan is safe on this phone: nothing else on this screen applies.
+  if (offline.saved) return offline.savedScreen;
 
   // Paused member error — dedicated screen with Go Home action.
   if (isPausedError) {
@@ -1202,6 +1231,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
               <Text style={styles.inlineErrorText}>{error}</Text>
             </Animated.View>
           )}
+          {offline.offer && <SaveForLaterButton offline={offline} />}
+          {guards.waitingWarning}
       </View>
 
       {/* Named rewards the customer holds, one row each so the employee
@@ -1214,12 +1245,15 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           showsVerticalScrollIndicator={false}
         >
           {heldRewards.length > 0 ? (
-            <HeldRewardsList
-              rewards={heldRewards}
-              onRedeem={handleRedeemReward}
-              redeemingId={redeemingId}
-              disabled={inFlight}
-            />
+            <>
+              <HeldRewardsList
+                rewards={heldRewards}
+                onRedeem={handleRedeemReward}
+                redeemingId={redeemingId}
+                disabled={redeemLocked}
+              />
+              {guards.rewardsNote}
+            </>
           ) : (
             renderRedeemButton()
           )}

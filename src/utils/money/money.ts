@@ -7,6 +7,7 @@
  * the result the server returns.
  */
 import { getLocales } from "expo-localization";
+import { formatMoney } from "./formatMoney";
 
 // Generous client-side caps so a keypad typo can't mint an absurd balance — the
 // backend also rejects `> 1_000_000` and `<= 0`, these are just the first line.
@@ -87,4 +88,23 @@ export function previewPoints(amount: number, rate: number | null | undefined): 
   const r = typeof rate === "number" && rate > 0 ? rate : 1;
   if (!(amount > 0)) return 0;
   return Math.floor(amount * r + 0.5);
+}
+
+/** An amount in the phone's own money format: two decimals, symbol placed by its locale. */
+export function formatMoneyForDevice(amount: number): string {
+  let languageTag = "en";
+  let currencyCode: string | null = null;
+  try {
+    const locale = getLocales()?.[0];
+    languageTag = locale?.languageTag || languageTag;
+    currencyCode = locale?.currencyCode ?? null;
+  } catch {
+    // The plain form below still reads correctly.
+  }
+  return formatMoney(amount, {
+    languageTag,
+    currencyCode,
+    symbol: getCurrencySymbol(),
+    separator: getDecimalSeparator(),
+  });
 }

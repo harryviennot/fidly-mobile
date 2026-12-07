@@ -19,6 +19,11 @@ interface AmountDisplayProps {
   currencySymbol: string;
   /** Points credited for the typed amount, or null while the rate is unknown. */
   pointsPreview: number | null;
+  /**
+   * Keep the preview's row reserved under the amount (default). Off where no
+   * preview can ever show, so the screen does not carry an empty 40pt gap.
+   */
+  previewRow?: boolean;
 }
 
 /**
@@ -27,7 +32,7 @@ interface AmountDisplayProps {
  * the preview renders as a tinted pill in a fixed-height row so the layout
  * never shifts as it appears/disappears.
  */
-export function AmountDisplay({ amount, currencySymbol, pointsPreview }: AmountDisplayProps) {
+export function AmountDisplay({ amount, currencySymbol, pointsPreview, previewRow = true }: AmountDisplayProps) {
   const { t } = useTranslation("points");
   const { theme } = useTheme();
 
@@ -89,17 +94,19 @@ export function AmountDisplay({ amount, currencySymbol, pointsPreview }: AmountD
         <Text style={styles.amount}>{amount || "0"}</Text>
         <Text style={styles.currency}>{currencySymbol}</Text>
       </Animated.View>
-      <View style={styles.previewRow}>
-        {showPreview && (
-          <Animated.View
-            entering={ZoomIn.duration(200).easing(EASE_OUT)}
-            exiting={FadeOut.duration(120)}
-            style={styles.previewPill}
-          >
-            <Text style={styles.preview}>{t("amountPreview", { points: pointsPreview })}</Text>
-          </Animated.View>
-        )}
-      </View>
+      {previewRow && (
+        <View style={styles.previewRow}>
+          {showPreview && (
+            <Animated.View
+              entering={ZoomIn.duration(200).easing(EASE_OUT)}
+              exiting={FadeOut.duration(120)}
+              style={styles.previewPill}
+            >
+              <Text style={styles.preview}>{t("amountPreview", { points: pointsPreview })}</Text>
+            </Animated.View>
+          )}
+        </View>
+      )}
     </View>
   );
 }

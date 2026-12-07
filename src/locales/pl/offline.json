@@ -1,0 +1,97 @@
+{
+  "strip": {
+    "open": "Zobacz skany zapisane na tym telefonie",
+    "offline": "Brak połączenia, skany zapisane",
+    "offlineWaiting_one": "Brak połączenia, 1 skan zapisany",
+    "offlineWaiting_few": "Brak połączenia, {{count}} skany zapisane",
+    "offlineWaiting_many": "Brak połączenia, {{count}} skanów zapisanych",
+    "offlineWaiting_other": "Brak połączenia, {{count}} skanu zapisanego",
+    "waiting_one": "1 skan czeka na wysłanie",
+    "waiting_few": "{{count}} skany czekają na wysłanie",
+    "waiting_many": "{{count}} skanów czeka na wysłanie",
+    "waiting_other": "{{count}} skanu czeka na wysłanie",
+    "sending_one": "Wysyłanie, został 1",
+    "sending_few": "Wysyłanie, zostały {{count}}",
+    "sending_many": "Wysyłanie, zostało {{count}}",
+    "sending_other": "Wysyłanie, zostało {{count}}",
+    "notAdded_one": "1 skan niedodany",
+    "notAdded_few": "{{count}} skany niedodane",
+    "notAdded_many": "{{count}} skanów niedodanych",
+    "notAdded_other": "{{count}} skanu niedodanego",
+    "sent_one": "1 skan wysłany",
+    "sent_few": "{{count}} skany wysłane",
+    "sent_many": "{{count}} skanów wysłanych",
+    "sent_other": "{{count}} skanu wysłanego"
+  },
+  "sheet": {
+    "title": "Skany na tym telefonie",
+    "waiting": "Czekają na wysłanie",
+    "notAdded": "Niedodane",
+    "remove": "Usuń",
+    "removeLabel": "Usuń, {{what}}, {{when}}"
+  },
+  "row": {
+    "stamps_one": "+1 pieczątka",
+    "stamps_few": "+{{count}} pieczątki",
+    "stamps_many": "+{{count}} pieczątek",
+    "stamps_other": "+{{count}} pieczątki",
+    "amount": "Rachunek {{amount}}"
+  },
+  "reason": {
+    "too_old": "Starszy niż 7 dni",
+    "time_invalid": "Zegar w telefonie pokazywał złą godzinę",
+    "card_not_found": "To nie jest karta z tej firmy",
+    "limit_reached": "Klient osiągnął już limit",
+    "key_conflict": "Już użyty przy innym skanie",
+    "program_changed": "Firma przeszła z pieczątek na punkty albo odwrotnie",
+    "location_not_allowed": "Nie możesz skanować w tym lokalu",
+    "rejected": "Serwer odrzucił skan"
+  },
+  "note": {
+    "timeout": "Brak odpowiedzi, próbujemy ponownie",
+    "server": "Serwer zajęty, próbujemy ponownie",
+    "session": "Zaloguj się ponownie, aby wysłać",
+    "member_paused": "Twój dostęp do skanowania jest wstrzymany",
+    "billing": "Subskrypcja firmy wymaga uwagi",
+    "access": "Nie masz już dostępu do tej firmy",
+    "unexpected": "Spróbujemy ponownie"
+  },
+  "screen": {
+    "title": "Brak połączenia",
+    "lead": "Zapisz ten skan, a zostanie wysłany, gdy połączenie wróci.",
+    "save": "Zapisz skan",
+    "rewards": "Nagrody wymagają połączenia.",
+    "duplicate": "Skan tej karty już czeka na tym telefonie. Dodaj kolejny tylko przy nowym zakupie.",
+    "full": "Ten telefon trzyma już {{count}} skanów. Połącz się z siecią, aby je wysłać, zanim zapiszesz kolejne.",
+    "saveFailed": "Nie udało się zapisać skanu. Spróbuj ponownie.",
+    "noProgramBody": "Telefon musi raz zobaczyć kartę firmy przy włączonej sieci. Potem skanujesz już bez połączenia."
+  },
+  "saved": {
+    "title": "Zapisano na tym telefonie",
+    "waiting_one": "1 skan czeka na wysłanie.",
+    "waiting_few": "{{count}} skany czekają na wysłanie.",
+    "waiting_many": "{{count}} skanów czeka na wysłanie.",
+    "waiting_other": "{{count}} skanu czeka na wysłanie.",
+    "remindersLine": "Możemy przypomnieć, jeśli skany wciąż czekają.",
+    "remindersAction": "Włącz przypomnienia"
+  },
+  "saveForLater": "Zapisz na później",
+  "signOut": {
+    "title": "Skany wciąż czekają",
+    "message_one": "1 skan nie został wysłany. Wylogowanie go usunie.",
+    "message_few": "{{count}} skany nie zostały wysłane. Wylogowanie je usunie.",
+    "message_many": "{{count}} skanów nie zostało wysłanych. Wylogowanie je usunie.",
+    "message_other": "{{count}} skanu nie zostało wysłanych. Wylogowanie je usunie.",
+    "confirm": "Usuń i wyloguj"
+  },
+  "reminder": {
+    "channel": "Skany do wysłania",
+    "title": "Skany czekają na tym telefonie",
+    "body_one": "1 skan nie został wysłany. Otwórz Stampeo z połączeniem, aby go wysłać.",
+    "body_few": "{{count}} skany nie zostały wysłane. Otwórz Stampeo z połączeniem, aby je wysłać.",
+    "body_many": "{{count}} skanów nie zostało wysłanych. Otwórz Stampeo z połączeniem, aby je wysłać.",
+    "body_other": "{{count}} skanu nie zostało wysłanych. Otwórz Stampeo z połączeniem, aby je wysłać.",
+    "lastTitle": "Skan przepadnie jutro",
+    "lastBody": "Otwórz Stampeo z połączeniem jeszcze dziś, aby go wysłać. Skanów starszych niż 7 dni nie da się wysłać."
+  }
+}

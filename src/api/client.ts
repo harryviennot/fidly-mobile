@@ -1,4 +1,4 @@
-import { getAuthHeaders, supabase } from "../lib/supabase";
+import { getAuthHeaders, sessionRefresher } from "../lib/supabase";
 import { requestWithAuthRetry, type FetchCoreDeps } from "./fetchCore";
 
 // Use environment variable — validated at request time, not module load
@@ -49,7 +49,7 @@ export async function apiFetch<T>(
     baseUrl: API_BASE_URL,
     fetchImpl: (url, init) => fetch(url, init),
     authHeaders: () => getAuthHeaders() as Record<string, string>,
-    refreshSession: () => supabase.auth.refreshSession(),
+    refreshSession: (rejectedToken) => sessionRefresher.refresh(rejectedToken),
     timeoutMs: config.timeoutMs ?? REQUEST_TIMEOUT_MS,
   };
 

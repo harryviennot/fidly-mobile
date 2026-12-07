@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   useCallback,
   type ReactNode,
@@ -15,8 +16,19 @@ import type {
   statusCodes as statusCodesType,
 } from "@react-native-google-signin/google-signin";
 import * as Sentry from "@sentry/react-native";
-import { signOutOfThisDevice, supabase } from "@/lib/supabase";
+import {
+  nativeAuthStorage,
+  nativeSessionKey,
+  sessionRefresher,
+  signOutOfThisDevice,
+  supabase,
+} from "@/lib/supabase";
 import { subscribeToAuthState } from "@/lib/auth/auth-listener";
+import { createSessionController, type SessionController } from "@/lib/auth/offline-session";
+import { identityStore } from "@/lib/auth/native-identity";
+import { nativeNetwork } from "@/lib/auth/native-network";
+import { syncBackgroundTask } from "@/lib/offline/send/background-task";
+import { cancelReminders } from "@/lib/offline/reminders/reminders";
 import type { User, Session, AuthError } from "@supabase/supabase-js";
 import { writeLastLogin } from "@/lib/last-login";
 import { clearPendingJoinCode } from "@/lib/pending-join-code";
@@ -120,9 +132,17 @@ if (google.available && google.module) {
 WebBrowser.maybeCompleteAuthSession();
 
 interface AuthContextType {
-  user: User | null; // Supabase auth user
+  /** The signed-in employee. In an offline session this is the remembered one, with the id they have online. */
+  user: User | null;
+  /** The supabase session. Null in an offline session, until a refresh succeeds. */
   session: Session | null;
   loading: boolean;
+  /**
+   * True while the app runs on the identity the phone remembered because the
+   * stored session cannot be refreshed yet (no connection). It ends by itself
+   * when the refresh succeeds, or becomes a sign-out when the server refuses it.
+   */
+  isOfflineSession: boolean;
   signIn: (
     email: string,
     password: string
@@ -151,31 +171,51 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [authUser, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  // The remembered employee while the stored session cannot be refreshed.
+  const [offlineUser, setOfflineUser] = useState<User | null>(null);
+  const user = authUser ?? offlineUser;
+  const isOfflineSession = !authUser && !!offlineUser;
+
+  const controllerRef = useRef<SessionController | null>(null);
+  const userIdRef = useRef<string | null>(null);
+  userIdRef.current = user?.id ?? null;
 
   useEffect(() => {
-    // getSession() refreshes a stored token that is about to expire before
-    // resolving, so the session it returns is current.
-    supabase.auth
-      .getSession()
-      .then(({ data: { session } }) => {
-        console.log(`[Auth] initial session: hasSession=${!!session}, expiresAt=${session?.expires_at ? new Date(session.expires_at * 1000).toISOString() : "none"}`);
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error("[Auth] error getting session:", err);
-        setLoading(false);
-      });
+    // Restores the stored session (supabase-js refreshes a token about to
+    // expire first) and, with no connection, opens the remembered identity
+    // instead of waiting out the refresh retries.
+    const controller = createSessionController({
+      client: supabase,
+      sink: { setSession, setUser, setLoading, setOfflineUser },
+      storage: nativeAuthStorage,
+      storageKey: nativeSessionKey,
+      identity: identityStore,
+      network: nativeNetwork,
+      now: Date.now,
+      offlineCapable: Platform.OS !== "web",
+      ensureSession: () => sessionRefresher.refresh(),
+      // The session ended, so nobody is left to send what waits: stop the
+      // reminders and the background task. The queue itself stays on the phone
+      // with its owner.
+      onSignedOut: () => {
+        void cancelReminders();
+        void syncBackgroundTask(false);
+      },
+    });
+    controllerRef.current = controller;
 
     const {
       data: { subscription },
     } = subscribeToAuthState(supabase, { setSession, setUser, setLoading });
+    controller.start();
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      controller.stop();
+    };
   }, []);
 
   // Native-only: catch OAuth deep links (`stampeo-scanner://auth/callback?code=...`)
@@ -454,7 +494,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    // Clear React state first so the UI redirects immediately
+    // Forget what the phone remembered about this employee first: it must not
+    // outlive the sign-out, whatever happens to the revoke call after.
+    controllerRef.current?.forgetEmployee(userIdRef.current);
+    // Clear React state so the UI redirects immediately
     setUser(null);
     setSession(null);
     // Then clean up Supabase storage in the background
@@ -470,7 +513,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, session, loading, signIn, signUp, verifySignupOtp,
+      value={{ user, session, loading, isOfflineSession, signIn, signUp, verifySignupOtp,
                 resendSignupOtp, signInWithProvider, signOut }}
     >
       {children}

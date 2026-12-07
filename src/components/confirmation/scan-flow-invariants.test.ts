@@ -103,7 +103,8 @@ describe("the ways out are locked while a request is in flight", () => {
     ["PointsFlow.tsx", "styles.chip, lockedDim"],
   ])("%s: the control at %s is disabled AND dimmed", (file, marker) => {
     const tag = openingTagAround(SOURCES[file], marker);
-    expect(tag).toContain("disabled={inFlight}");
+    // The reward chip is also off while offline; every control is still off in flight.
+    expect(tag).toMatch(/disabled=\{inFlight( \|\| guards\.rewardsLocked)?\}/);
     // Dimmed, not hidden: a control that vanishes mid-request rearranges the
     // screen under the employee's thumb.
     expect(tag).toContain("lockedDim");

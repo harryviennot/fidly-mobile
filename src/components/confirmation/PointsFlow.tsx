@@ -40,7 +40,7 @@ import {
   getCurrencySymbol,
   getDecimalSeparator,
   parseAmount,
-} from "@/utils/money";
+} from "@/utils/money/money";
 import { formatThreshold, previewBoost } from "@/utils/boost";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";
@@ -48,6 +48,9 @@ import { Keypad } from "@/components/Keypad";
 import { LevelUpNote } from "@/components/levels/LevelUpNote";
 import { PerkCallout } from "@/components/levels/PerkCallout";
 import { useLevelUpSuccess } from "@/components/levels/useLevelUpSuccess";
+import { SaveForLaterButton } from "@/components/offline/SaveForLaterButton";
+import { useOfflineSave, type AttemptStart } from "@/components/offline/useOfflineSave";
+import { useScanGuards } from "@/components/offline/useScanGuards";
 import { PressableScale } from "@/components/PressableScale";
 import { ConfirmationScaffold } from "./ConfirmationScaffold";
 import { StatusScreen } from "./StatusScreen";
@@ -103,6 +106,9 @@ export function PointsFlow({
   const { selectedLocation } = useLocation();
   const billingGate = useBillingGate();
   const { theme } = useTheme();
+  const offline = useOfflineSave({ action: "points", businessId, enrollmentId });
+  const { clearOffer } = offline;
+  const guards = useScanGuards({ businessId, enrollmentId });
 
   const [amount, setAmount] = useState("");
   const [adding, setAdding] = useState(false);
@@ -203,6 +209,8 @@ export function PointsFlow({
   const { setLocked } = useScanLock();
   // One rule, one value, for every control this screen locks.
   const lockedDim = useLockedDim(inFlight);
+  // Reward controls also go dead, and dim, when the connection drops under this screen.
+  const rewardsDim = useLockedDim(guards.rewardsLocked);
   useEffect(() => {
     setLocked(inFlight);
     return () => setLocked(false);
@@ -225,6 +233,7 @@ export function PointsFlow({
     // retry the old one. The banner stays: what happened is still worth
     // reading.
     setRetry(null);
+    clearOffer();
   }
 
   /** The one tap a reconciled success is allowed. */
@@ -323,11 +332,13 @@ export function PointsFlow({
     };
 
     if (!writeLock.tryAcquire()) return;
+    const attempt = { startedAt: Date.now(), override };
     try {
       setAdding(true);
       setPhase("submitting");
       setError(null);
       setRetry(null);
+      clearOffer();
       // This attempt is its own: a previous one having been merely confirmed
       // must not put "already counted" on top of a fresh success.
       setAlreadyCounted(false);
@@ -374,7 +385,7 @@ export function PointsFlow({
       }
       markScanCompleted();
     } catch (err) {
-      await handleAddFailure(err, before, fingerprint);
+      await handleAddFailure(err, before, fingerprint, attempt);
     } finally {
       writeLock.release();
       setAdding(false);
@@ -391,9 +402,17 @@ export function PointsFlow({
   async function handleAddFailure(
     err: unknown,
     before: ReconcileTarget,
-    fingerprint: string
+    fingerprint: string,
+    attempt: AttemptStart
   ) {
     const failure = classifyMutationFailure(err);
+    // What the offline queue needs to send this same request later.
+    const unsent = {
+      clientKey: clientKeys.current[fingerprint],
+      amount: parsedAmount,
+      startedAt: attempt.startedAt,
+      capOverride: attempt.override,
+    };
 
     if (failure === "timeout") {
       const fresh = await reconcile();
@@ -409,12 +428,17 @@ export function PointsFlow({
       }
       setError(tStamp(recoveryErrorKey(verdict) as never));
       setRetry({ kind: "points" });
+      // The check failed too: the employee may save it for later under the same key.
+      await offline.onFailure({ ...unsent, failure, verdict });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
     if (failure === "offline") {
-      setError(tStamp("errors.offline"));
+      // Nothing left the phone: save it.
+      const outcome = await offline.onFailure({ ...unsent, failure });
+      if (outcome.kind === "saved") return;
+      setError(outcome.kind === "refused" ? outcome.message : tStamp("errors.offline"));
       setRetry({ kind: "points" });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
@@ -770,6 +794,9 @@ export function PointsFlow({
     [theme]
   );
 
+  // The scan is safe on this phone: nothing else on this screen applies.
+  if (offline.saved) return offline.savedScreen;
+
   // Paused membership — shared status screen (stamp copy is scanning-generic).
   if (isPausedError) {
     return (
@@ -959,9 +986,10 @@ export function PointsFlow({
           <Animated.View entering={ACTION_ENTER} style={styles.successActions}>
             {canRedeem ? (
               <PressableScale
-                style={styles.redeemNowButton}
+                style={[styles.redeemNowButton, rewardsDim]}
                 haptic="medium"
                 onPress={() => setRewardsMenuOpen(true)}
+                disabled={guards.rewardsLocked}
               >
                 <Gift size={22} color="#fff" weight="bold" />
                 <Text style={styles.redeemNowText}>{t("reward.redeemNow")}</Text>
@@ -971,6 +999,7 @@ export function PointsFlow({
                 <Text style={styles.primaryButtonText}>{t("success.scanNext")}</Text>
               </PressableScale>
             )}
+            {canRedeem && guards.rewardsNote}
             {canRedeem && (
               <TouchableOpacity style={styles.skipButton} onPress={handleDone}>
                 <Text style={styles.cancelText}>{t("success.scanNext")}</Text>
@@ -994,7 +1023,7 @@ export function PointsFlow({
           heldRewards={heldRewards}
           onRedeemHeld={handleRedeemHeld}
           redeemingHeldId={redeemingHeldId}
-          disabled={inFlight}
+          disabled={inFlight || guards.rewardsLocked}
         />
       </ConfirmationScaffold>
     );
@@ -1025,13 +1054,13 @@ export function PointsFlow({
           {/* Above the amount: a perk changes the bill, so it is read before charging. */}
           <PerkCallout level={program?.level} />
           {rewardReady && (
-            <Animated.View entering={SOFT_ENTER} style={styles.chipWrap}>
+            <Animated.View entering={SOFT_ENTER} style={[styles.chipWrap, rewardsDim]}>
               {/* Locked mid-request: opening the reward picker now would let a
                   redemption start on top of an add whose outcome is unknown. */}
               <PressableScale
                 style={[styles.chip, lockedDim]}
                 scaleTo={0.95}
-                disabled={inFlight}
+                disabled={inFlight || guards.rewardsLocked}
                 onPress={() => setRewardsMenuOpen(true)}
               >
                 <Gift size={18} color={theme.primaryText} weight="fill" />
@@ -1042,6 +1071,7 @@ export function PointsFlow({
                 </Text>
                 <CaretRight size={16} color={theme.primaryText} weight="bold" />
               </PressableScale>
+              {guards.rewardsNote}
             </Animated.View>
           )}
         </View>
@@ -1104,6 +1134,8 @@ export function PointsFlow({
               <Text style={styles.inlineErrorText}>{error}</Text>
             </Animated.View>
           )}
+          {offline.offer && <SaveForLaterButton offline={offline} />}
+          {guards.waitingWarning}
         </View>
 
         <View style={styles.bottomGroup}>
@@ -1150,7 +1182,7 @@ export function PointsFlow({
         heldRewards={heldRewards}
         onRedeemHeld={handleRedeemHeld}
         redeemingHeldId={redeemingHeldId}
-        disabled={inFlight}
+        disabled={inFlight || guards.rewardsLocked}
       />
     </ConfirmationScaffold>
   );

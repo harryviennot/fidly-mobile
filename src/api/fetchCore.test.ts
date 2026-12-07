@@ -219,6 +219,31 @@ describe("the 401 refresh-and-retry", () => {
     expect(headers["X-App-Version"]).toBe("2.3.0");
   });
 
+  it.each([
+    ["the token the refused request carried", { Authorization: "Bearer stale-token" }, "stale-token"],
+    ["nothing when the request went out with no token", {}, null],
+  ])("asks for the refresh with %s", async (_what, headers, expected) => {
+    // So the refresh can tell a token someone already replaced from one that
+    // is still in use, and not rotate the refresh token twice.
+    const asked: (string | null | undefined)[] = [];
+    const { fetchImpl } = recorder([jsonResponse(401, {}), jsonResponse(200, {})]);
+
+    await requestWithAuthRetry(
+      "/stamps/b1/e1",
+      { method: "POST" },
+      deps({
+        fetchImpl,
+        authHeaders: () => headers,
+        refreshSession: async (rejectedToken) => {
+          asked.push(rejectedToken);
+          return refreshOk();
+        },
+      })
+    );
+
+    expect(asked).toEqual([expected]);
+  });
+
   it("retries exactly once, never in a loop", async () => {
     const { calls, fetchImpl } = recorder([jsonResponse(401, {}), jsonResponse(401, {})]);
 
@@ -302,5 +327,45 @@ describe("error bodies", () => {
     const err = await requestWithAuthRetry("/x", {}, deps({ fetchImpl })).catch((e) => e);
 
     expect(errorCode(err)).toBe("CLIENT_KEY_CONFLICT");
+  });
+});
+
+describe("a rate-limited request", () => {
+  it("carries the server's Retry-After on the error", async () => {
+    const limited = {
+      status: 429,
+      ok: false,
+      headers: new Headers({ "Retry-After": "17" }),
+      json: async () => ({ detail: "Too many requests" }),
+    } as unknown as Response;
+    const { fetchImpl } = recorder([limited]);
+
+    const err = await requestWithAuthRetry("/x", {}, deps({ fetchImpl })).catch((e) => e);
+
+    expect(errorStatus(err)).toBe(429);
+    expect((err as { retryAfterMs?: number }).retryAfterMs).toBe(17_000);
+  });
+
+  it("still raises a 429 that came without the header", async () => {
+    const { fetchImpl } = recorder([jsonResponse(429, { detail: "Too many requests" })]);
+
+    const err = await requestWithAuthRetry("/x", {}, deps({ fetchImpl })).catch((e) => e);
+
+    expect(errorStatus(err)).toBe(429);
+    expect((err as { retryAfterMs?: number }).retryAfterMs).toBeUndefined();
+  });
+
+  it("carries it when the 429 comes after the 401 refresh", async () => {
+    const limited = {
+      status: 429,
+      ok: false,
+      headers: new Headers({ "Retry-After": "3" }),
+      json: async () => ({}),
+    } as unknown as Response;
+    const { fetchImpl } = recorder([jsonResponse(401, {}), limited]);
+
+    const err = await requestWithAuthRetry("/x", {}, deps({ fetchImpl })).catch((e) => e);
+
+    expect((err as { retryAfterMs?: number }).retryAfterMs).toBe(3_000);
   });
 });

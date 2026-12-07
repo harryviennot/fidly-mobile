@@ -12,7 +12,6 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useBusiness } from "@/contexts/business-context";
 import { useSignOut } from "@/hooks/use-sign-out";
-import { useAlert } from "@/contexts/alert-context";
 import { CaretRight, PlusIcon } from "phosphor-react-native";
 import { BusinessCardSkeleton } from "@/components/skeleton";
 import { BusinessChip } from "@/components/BusinessChip";
@@ -76,22 +75,11 @@ export default function BusinessesScreen() {
   const { t, i18n } = useTranslation("businesses");
   const { t: tCommon } = useTranslation("common");
   const { t: tJoin } = useTranslation("join");
+  const { t: tLogin } = useTranslation("login");
   const { memberships, loading, error, selectBusiness, refreshMemberships } =
     useBusiness();
-  const signOutToWelcome = useSignOut();
-  const { alert } = useAlert();
+  const handleSignOut = useSignOut({ confirm: true });
   const [joinSheetOpen, setJoinSheetOpen] = useState(false);
-
-  const handleSignOut = () => {
-    alert(
-      tCommon("signOutConfirmTitle"),
-      tCommon("signOutConfirmMessage"),
-      [
-        { text: tCommon("signOutConfirmNo"), style: "cancel" },
-        { text: tCommon("signOutConfirmYes"), style: "destructive", onPress: signOutToWelcome },
-      ]
-    );
-  };
 
   // Auto-select and redirect if only one business
   useEffect(() => {
@@ -128,8 +116,11 @@ export default function BusinessesScreen() {
   if (error) {
     return (
       <SafeAreaView style={styles.centered} edges={["top"]}>
-        <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={refreshMemberships}>
+        {/* `error` is a kind, never text: the copy is chosen here. */}
+        <Text style={styles.errorText}>
+          {error === "network" ? tLogin("errors.networkError") : tLogin("errors.unexpected")}
+        </Text>
+        <TouchableOpacity style={styles.retryButton} onPress={() => refreshMemberships()}>
           <Text style={styles.retryButtonText}>{tCommon("retry")}</Text>
         </TouchableOpacity>
       </SafeAreaView>

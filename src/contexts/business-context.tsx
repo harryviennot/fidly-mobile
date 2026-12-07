@@ -11,7 +11,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { useAuth } from "./auth-context";
 import { getUserMemberships } from "../api/memberships";
-import { createSelectionOwner } from "./business-selection";
+import { createSelectionOwner, isMembershipsResolved } from "./business-selection";
+import { identityStore } from "@/lib/auth/native-identity";
+import { loadMemberships, type LoadFailure } from "@/lib/offline/identity/load-with-cache";
 import type { Business, Membership } from "../types/api";
 
 const SELECTED_BUSINESS_KEY = "selected_business_id";
@@ -28,9 +30,15 @@ interface BusinessContextType {
    * difference is what stranded scanners on the join screen.
    */
   membershipsResolved: boolean;
-  error: string | null;
+  /**
+   * Why the last load failed, as a kind the screen translates. Never a raw
+   * transport code: when the connection is down the remembered shops are used
+   * instead, so a "network" failure here means there was nothing remembered.
+   */
+  error: LoadFailure | null;
   selectBusiness: (businessId: string) => void;
-  refreshMemberships: () => Promise<void>;
+  /** `silent` reloads in the background: no loading state, and a failure keeps what is shown. */
+  refreshMemberships: (options?: { silent?: boolean }) => Promise<void>;
 }
 
 const BusinessContext = createContext<BusinessContextType | undefined>(
@@ -62,8 +70,9 @@ async function removeStoredBusinessId(): Promise<void> {
 }
 
 export function BusinessProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, isOfflineSession } = useAuth();
   const userId = user?.id;
+  const email = user?.email;
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [currentBusiness, setCurrentBusiness] = useState<Business | null>(null);
   const [currentMembership, setCurrentMembership] =
@@ -71,7 +80,11 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   // The user whose memberships the state currently reflects.
   const [resolvedFor, setResolvedFor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoadFailure | null>(null);
+
+  // Latest values for the loader, which must not change identity with them.
+  const latest = useRef({ userId, email, isOfflineSession });
+  latest.current = { userId, email, isOfflineSession };
 
   // The list `selectBusiness` looks in, kept in a ref rather than read out of
   // state. Joining a shop refreshes the memberships and then selects the new
@@ -97,7 +110,8 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const refreshMemberships = useCallback(async () => {
+  const refreshMemberships = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent === true;
     if (!userId) {
       applyMemberships([]);
       setCurrentBusiness(null);
@@ -107,11 +121,25 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
 
     try {
-      const data = await getUserMemberships(userId);
+      const result = await loadMemberships({
+        userId,
+        email: latest.current.email,
+        offline: latest.current.isOfflineSession,
+        fetch: () => getUserMemberships(userId),
+        identity: identityStore,
+        canRecord: () => latest.current.userId === userId,
+      });
+      if (!result.ok) {
+        if (!silent) setError(result.failure);
+        return;
+      }
+      const data = result.data;
       applyMemberships(data);
 
       // Try to restore previously selected business
@@ -136,8 +164,8 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         setCurrentMembership(null);
         await removeStoredBusinessId();
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load businesses");
+    } catch {
+      if (!silent) setError("other");
     } finally {
       // Resolved either way: a failed fetch is still an answer, and leaving it
       // unresolved would freeze routing behind a transient network error.
@@ -150,6 +178,13 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshMemberships();
   }, [refreshMemberships]);
+
+  // Leaving an offline session: reload the real list in the background.
+  const wasOffline = useRef(isOfflineSession);
+  useEffect(() => {
+    if (wasOffline.current && !isOfflineSession && userId) void refreshMemberships({ silent: true });
+    wasOffline.current = isOfflineSession;
+  }, [isOfflineSession, userId, refreshMemberships]);
 
   const selectionOwner = useRef(createSelectionOwner(userId));
   // Reset on sign-out; drop the stored shop when its user leaves or changes.
@@ -169,7 +204,12 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     <BusinessContext.Provider
       value={{
         memberships,
-        membershipsResolved: !!userId && resolvedFor === userId,
+        membershipsResolved: isMembershipsResolved({
+          userId,
+          resolvedFor,
+          loading,
+          membershipCount: memberships.length,
+        }),
         currentBusiness,
         currentMembership,
         loading,
