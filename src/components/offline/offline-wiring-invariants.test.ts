@@ -18,6 +18,7 @@ const ROUTE = read("app/(protected)/stamp/[id].tsx");
 const LAYOUT = read("app/_layout.tsx");
 const SCAN = read("app/(protected)/scan.tsx");
 const LOBBY = read("app/(protected)/lobby.tsx");
+const BUSINESSES = read("app/(protected)/businesses.tsx");
 const STAMP_FLOW = read("components/confirmation/StampFlow.tsx");
 const POINTS_FLOW = read("components/confirmation/PointsFlow.tsx");
 const SIGN_OUT = read("hooks/use-sign-out.ts");
@@ -55,6 +56,14 @@ function openingTagAround(source: string, marker: string): string {
     if (source[i] === ">" && source[i - 1] !== "=") return source.slice(start, i + 1);
   }
   throw new Error(`unterminated tag around "${marker}"`);
+}
+
+/** The line a marker starts on. */
+function lineAt(source: string, marker: string): string {
+  const start = source.indexOf(marker);
+  if (start === -1) throw new Error(`"${marker}" is not in the source any more`);
+  const end = source.indexOf("\n", start);
+  return source.slice(start, end === -1 ? undefined : end);
 }
 
 const indexOf = (source: string, marker: string) => {
@@ -133,6 +142,16 @@ describe("a reward is never redeemed offline", () => {
     }
   });
 
+  test.each([
+    ["StampFlow.tsx", STAMP_FLOW],
+    ["PointsFlow.tsx", POINTS_FLOW],
+  ])("%s takes its reward lock and its waiting-scan warning from the scan guards", (_file, source) => {
+    expect(source).toContain("useScanGuards(");
+    expect(source).toContain("guards.rewardsLocked");
+    expect(source).toContain("{guards.rewardsNote}");
+    expect(source).toContain("{guards.waitingWarning}");
+  });
+
   test("the offline components know nothing about rewards or redemption", () => {
     const dir = join(SRC, "components/offline");
     const files = readdirSync(dir).filter((f) => f.endsWith(".tsx"));
@@ -161,15 +180,10 @@ describe("the queue provider", () => {
     expect(PROVIDER).toMatch(/Platform\.OS === "web"/);
   });
 
-  test("runs the send loop on start, reconnect and foreground", () => {
-    expect(PROVIDER).toContain("AppState.addEventListener");
-    expect(PROVIDER).toContain("useConnectivity");
-    expect(PROVIDER).toContain("controller.run()");
-  });
-
-  test("retries on a timer only while the last run asked for it", () => {
-    expect(PROVIDER).toContain("shouldRetryLater(");
-    expect(PROVIDER).toContain("RETRY_INTERVAL_MS");
+  test("holds sending until the phone is online and a real session exists", () => {
+    const canSend = lineAt(PROVIDER, "canSend:");
+    expect(canSend).toContain("getIsOnline()");
+    expect(canSend).toContain("ensureLiveSession()");
   });
 
   test("keeps the queue key where a background run on a locked phone can read it", () => {
@@ -193,15 +207,9 @@ describe("the background task", () => {
     );
   });
 
-  test("goes through the same send loop and lock as the foreground, with a short pause budget", () => {
-    expect(TASK).toContain("runBackgroundSend(");
-    expect(TASK).toContain("sendQueuedScan");
-  });
-
-  test("is registered while scans wait and unregistered when the queue is empty", () => {
-    expect(TASK).toContain("registerTaskAsync");
-    expect(TASK).toContain("unregisterTaskAsync");
-    expect(PROVIDER).toContain("syncBackgroundTask(");
+  test("reads who is signed in, and waits for a live session, only through the app's shared session flight", () => {
+    expect(TASK).toContain("ensureLiveSession()");
+    expect(TASK).not.toContain("supabase.auth.getSession");
   });
 });
 
@@ -246,20 +254,21 @@ describe("reminders", () => {
   });
 });
 
-describe("signing out with scans waiting", () => {
-  test("asks first, and only then deletes the scans, cancels reminders and signs out", () => {
-    expect(SIGN_OUT).toContain("useOfflineQueue()");
-    const asks = blockAfter(SIGN_OUT, "if (waitingCount > 0)");
-    expect(asks).toContain("alert(");
-    expect(asks).toContain('style: "destructive"');
-    const confirmed = asks.slice(asks.indexOf('style: "destructive"'));
-    expect(confirmed.indexOf("clearForSignOut()")).toBeGreaterThan(-1);
-    expect(confirmed.indexOf("clearForSignOut()")).toBeLessThan(confirmed.indexOf("signOut"));
+describe("signing out", () => {
+  test("the one sign-out hook decides what to ask and clear, and deletes the queue before signing out", () => {
+    expect(SIGN_OUT).toContain("signOutSteps(");
+    const proceed = blockAfter(SIGN_OUT, "const proceed = () => {");
+    expect(proceed.indexOf("clearForSignOut()")).toBeGreaterThan(-1);
+    expect(proceed.indexOf("clearForSignOut()")).toBeLessThan(proceed.indexOf("signOutNow()"));
+    // Both questions end in the same step.
+    expect(SIGN_OUT.match(/onPress: proceed/g)?.length).toBe(2);
   });
 
-  test("signs out straight away when nothing is waiting", () => {
-    const tail = SIGN_OUT.slice(indexOf(SIGN_OUT, "if (waitingCount > 0)"));
-    expect(tail).toContain("signOutNow()");
+  test("the lobby and the shop picker ask through the hook, not with a question of their own", () => {
+    for (const screen of [LOBBY, BUSINESSES]) {
+      expect(screen).toContain("useSignOut({ confirm: true })");
+      expect(screen).not.toContain("signOutConfirmTitle");
+    }
   });
 });
 

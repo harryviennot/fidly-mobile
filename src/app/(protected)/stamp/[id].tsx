@@ -35,8 +35,9 @@ import type { Customer } from "@/types/api";
  * screen, so each flow receives a loaded customer (points renders its keypad
  * immediately while the header populates).
  *
- * With no connection, or when the customer load never reaches the server, the
- * offline scan screen takes over before any error screen, and stays for this scan.
+ * With no connection, or when the customer load fails before the server answers
+ * (unreachable or timed out), the offline scan screen takes over before any
+ * error screen, and stays for this scan.
  */
 export default function StampScreen() {
   // The provider wraps the screen so the flows below can publish "a request is
@@ -148,7 +149,7 @@ function ConfirmationRoute() {
     return <BillingPausedScreen />;
   }
 
-  // No connection, or the load never reached the server: save the scan on the phone.
+  // No connection, or the load failed before an answer (unreachable or timed out): save the scan on the phone.
   if (showOfflineScreen && !customer && currentBusiness) {
     return (
       <>

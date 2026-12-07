@@ -13,6 +13,7 @@ import { AppState, Platform } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "@/contexts/auth-context";
 import { getIsOnline, useConnectivity } from "@/hooks/useConnectivity";
+import { ensureLiveSession } from "@/lib/supabase";
 import { syncBackgroundTask } from "@/lib/offline/background-task";
 import { getPhoneQueueStore } from "@/lib/offline/phone-queue";
 import {
@@ -21,15 +22,12 @@ import {
   createQueueController,
   shouldRetryLater,
   type OfflineQueueState,
+  type QueueController,
   type SaveResult,
 } from "@/lib/offline/queue-controller";
-import {
-  cancelReminders,
-  configureReminders,
-  onReminderTapped,
-  rescheduleReminders,
-} from "@/lib/offline/reminders";
+import { cancelReminders, configureReminders, onReminderTapped, rescheduleReminders } from "@/lib/offline/reminders";
 import { sendQueuedScan } from "@/lib/offline/send-request";
+import { actionsFor, performActions, type QueueEffects, type QueueEvent } from "@/lib/offline/triggers";
 import type { NewQueuedScan, QueuedScan } from "@/lib/offline/types";
 
 export interface OfflineQueueValue extends OfflineQueueState {
@@ -42,7 +40,10 @@ export interface OfflineQueueValue extends OfflineQueueState {
   remove: (clientKey: string) => Promise<void>;
   /** Deletes this employee's saved scans and their reminders, for sign-out. */
   clearForSignOut: () => Promise<void>;
+  /** A waiting scan for this card saved in the last ten minutes. */
   findRecentForCard: (businessId: string, qrId: string) => Promise<QueuedScan | null>;
+  /** A waiting scan for this card of any age. */
+  findWaitingForCard: (businessId: string, qrId: string) => Promise<QueuedScan | null>;
   /** A scan screen opened: sending pauses until the returned function is called. */
   scanScreenOpened: () => () => void;
 }
@@ -55,6 +56,7 @@ const INERT: OfflineQueueValue = {
   remove: async () => {},
   clearForSignOut: async () => {},
   findRecentForCard: async () => null,
+  findWaitingForCard: async () => null,
   scanScreenOpened: () => () => {},
 };
 
@@ -78,32 +80,66 @@ const after = (ms: number, fn: () => void) => {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** A queue for one employee together with the way events reach it. */
+interface LiveQueue {
+  controller: QueueController;
+  dispatch: (event: QueueEvent) => void;
+  /** The queue has been read from the phone: the task may now follow what waits. */
+  markReady: () => void;
+}
+
+function effectsFor(controller: QueueController): QueueEffects {
+  return {
+    run: () => controller.run(),
+    refresh: () => controller.refresh(),
+    rescheduleReminders: () => rescheduleReminders(controller.getState().waiting, { keepCadence: false }),
+    cancelReminders,
+    syncTask: syncBackgroundTask,
+  };
+}
+
+function startQueue(userId: string): LiveQueue {
+  let ready = false;
+  const dispatch = (event: QueueEvent) => {
+    void performActions(actionsFor(event, { online: getIsOnline(), ready }), effectsFor(controller));
+  };
+  const controller = createQueueController({
+    store: getPhoneQueueStore(),
+    userId,
+    send: sendQueuedScan,
+    now: Date.now,
+    sleep,
+    after,
+    // Nothing goes out without a connection and a real session.
+    canSend: async () => getIsOnline() && (await ensureLiveSession()),
+    onEmptied: () => dispatch({ kind: "queue_emptied" }),
+  });
+  return { controller, dispatch, markReady: () => void (ready = true) };
+}
+
 /**
- * Owns the offline queue for the signed-in employee and runs the send loop on
- * app start, reconnect, foreground, a scan screen closing, and every two minutes
- * while the last run left scans waiting on a server problem. Inert on the web.
+ * Owns the offline queue for the signed-in employee. App events become
+ * `QueueEvent`s; what each one does is `actionsFor` (lib/offline/triggers).
+ * Inert on the web.
  */
 export function OfflineQueueProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, isOfflineSession } = useAuth();
   const userId = user?.id ?? null;
   const { isOnline } = useConnectivity();
-  const [ready, setReady] = useState(false);
+  const [live, setLive] = useState<LiveQueue | null>(null);
+  const [readyQueue, setReadyQueue] = useState<LiveQueue | null>(null);
+  const controller = live?.controller ?? null;
+  const ready = live !== null && readyQueue === live;
 
-  const controller = useMemo(() => {
-    if (Platform.OS === "web" || !userId) return null;
-    return createQueueController({
-      store: getPhoneQueueStore(),
-      userId,
-      send: sendQueuedScan,
-      now: Date.now,
-      sleep,
-      after,
-      canSend: getIsOnline,
-      onEmptied: () => {
-        void cancelReminders();
-        void syncBackgroundTask(false);
-      },
-    });
+  // One queue per signed-in employee; leaving ends its run, even one asleep on a rate limit.
+  useEffect(() => {
+    if (Platform.OS === "web" || !userId) return;
+    const started = startQueue(userId);
+    setLive(started);
+    return () => {
+      started.controller.dispose();
+      setLive(null);
+    };
   }, [userId]);
 
   const subscribe = useCallback(
@@ -114,54 +150,50 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
   const state = useSyncExternalStore(subscribe, snapshot, snapshot);
   const waitingCount = state.waiting.length;
 
-  // Load what is on the phone, then send it: app start and sign-in.
+  // Read what is on the phone before anything acts on it.
   useEffect(() => {
-    if (!controller) {
-      setReady(false);
-      return;
-    }
+    if (!live) return;
     let active = true;
-    void controller.run().finally(() => {
-      if (active) setReady(true);
+    void live.controller.refresh().then(() => {
+      if (!active) return;
+      live.markReady();
+      setReadyQueue(live);
     });
     return () => {
       active = false;
-      controller.dispose();
     };
-  }, [controller]);
+  }, [live]);
 
-  // Reconnect: send what piled up while the phone had no connection.
+  const sessionReady = !isOfflineSession;
+  useEffect(() => {
+    if (live && ready && sessionReady) live.dispatch({ kind: "session_ready" });
+  }, [live, ready, sessionReady]);
+
+  useEffect(() => {
+    if (live && ready) live.dispatch({ kind: "queue_changed", waiting: waitingCount });
+  }, [live, ready, waitingCount]);
+
   const wasOnline = useRef(isOnline);
   useEffect(() => {
-    if (controller && isOnline && !wasOnline.current) void controller.run();
+    if (live && isOnline && !wasOnline.current) live.dispatch({ kind: "reconnect" });
     wasOnline.current = isOnline;
-  }, [controller, isOnline]);
+  }, [live, isOnline]);
 
-  // Foreground sends; leaving the screen with scans waiting schedules the reminders.
   useEffect(() => {
-    if (!controller) return;
+    if (!live) return;
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") {
-        void controller.run();
-      } else if (next === "background") {
-        void controller.refresh().then(() => rescheduleReminders(controller.getState().waiting, { keepCadence: false }));
-      }
+      if (next === "active") live.dispatch({ kind: "foreground" });
+      else if (next === "background") live.dispatch({ kind: "background" });
     });
     return () => subscription.remove();
-  }, [controller]);
+  }, [live]);
 
-  // A server problem left scans waiting: try again every two minutes while online.
   useEffect(() => {
-    if (!controller) return;
+    if (!live) return;
     if (!shouldRetryLater({ lastEnd: state.lastEnd, online: isOnline, waiting: waitingCount })) return;
-    const id = setInterval(() => void controller.run(), RETRY_INTERVAL_MS);
+    const id = setInterval(() => live.dispatch({ kind: "retry_tick" }), RETRY_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [controller, state.lastEnd, isOnline, waitingCount]);
-
-  // The background task is registered while scans wait and unregistered when none do.
-  useEffect(() => {
-    if (controller && ready) void syncBackgroundTask(waitingCount > 0);
-  }, [controller, ready, waitingCount]);
+  }, [live, state.lastEnd, isOnline, waitingCount]);
 
   // Reminders look the same in every state; tapping one opens the lobby, which sends.
   useEffect(() => {
@@ -186,6 +218,7 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
       remove: controller.remove,
       clearForSignOut: controller.clearForSignOut,
       findRecentForCard: controller.findRecentForCard,
+      findWaitingForCard: controller.findWaitingForCard,
       scanScreenOpened: controller.scanScreenOpened,
     };
   }, [controller, state, waitingCount]);

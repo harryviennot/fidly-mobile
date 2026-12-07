@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,14 +17,16 @@ import { PressableScale } from "@/components/PressableScale";
 import { AmountDisplay } from "@/components/confirmation/AmountDisplay";
 import { SOFT_ENTER } from "@/components/confirmation/animations";
 import { StampStepper } from "@/components/confirmation/StampStepper";
-import { UNLOCK_AMBER, UNLOCK_TINT } from "@/components/confirmation/palette";
 import { QUEUE_LIMIT } from "@/lib/offline/constants";
+import { buildOfflineScan, createScreenKey, offlineSaveGate } from "@/lib/offline/offline-scan";
 import type { QueuedScan } from "@/lib/offline/types";
 import { mintClientKey } from "@/lib/client-key";
 import { applyKeypadInput, getCurrencySymbol, getDecimalSeparator, parseAmount } from "@/utils/money";
 import { maxStampQuantity } from "@/utils/stamps";
 import { selectPluralForm } from "@/utils/plural";
+import { DuplicateScanWarning } from "./DuplicateScanWarning";
 import { OfflineSavedScreen } from "./OfflineSavedScreen";
+import { RewardsNeedConnectionNote } from "./RewardsNeedConnectionNote";
 
 interface OfflineScanScreenProps {
   businessId: string;
@@ -55,7 +57,7 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
   const [saved, setSaved] = useState<{ waiting: number } | null>(null);
   const [duplicate, setDuplicate] = useState<QueuedScan | null>(null);
   // One key per screen: pressing Save twice is one scan, not two.
-  const keyRef = useRef<string | null>(null);
+  const [screenKey] = useState(() => createScreenKey(mintClientKey));
 
   // Leaving mid-save and rescanning would mint a new key for the same scan, so
   // every way out is shut while it runs: the X (dimmed), the swipe, the back button.
@@ -71,8 +73,12 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
     () => maxStampQuantity({ totalStamps: design?.total_stamps ?? 10, currentStamps: 0, stackable: false }),
     [design?.total_stamps],
   );
-  const missingLocation = requiresLocation && !selectedLocation;
-  const canSave = !missingLocation && (programType === "points" ? parsedAmount > 0 : true);
+  const { canSave, missingLocation } = offlineSaveGate({
+    program: programType,
+    amount: parsedAmount,
+    requiresLocation,
+    hasLocation: !!selectedLocation,
+  });
 
   // The same card saved a few minutes ago is most likely a double scan.
   useEffect(() => {
@@ -90,16 +96,18 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
     setSaving(true);
     setError(null);
     try {
-      keyRef.current ??= mintClientKey();
-      const result = await saveToQueue({
-        clientKey: keyRef.current,
-        businessId,
-        qrId: enrollmentId,
-        action: programType === "points" ? "points" : "stamp",
-        ...(programType === "points" ? { amount: parsedAmount } : { quantity }),
-        ...(selectedLocation ? { locationId: selectedLocation.id } : {}),
-        scannedAt: new Date().toISOString(),
-      });
+      const result = await saveToQueue(
+        buildOfflineScan({
+          program: programType,
+          businessId,
+          qrId: enrollmentId,
+          quantity,
+          amount: parsedAmount,
+          locationId: selectedLocation?.id,
+          clientKey: screenKey(),
+          now: Date.now(),
+        }),
+      );
       if (result.ok) {
         setSaved({ waiting: result.waiting });
       } else {
@@ -136,8 +144,6 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
         },
         hero: { fontSize: 44, fontWeight: "800", color: theme.primaryOnSurface, letterSpacing: -0.8 },
         note: { fontSize: 14, color: theme.textSecondary, textAlign: "center", lineHeight: 20 },
-        warning: { alignSelf: "stretch", borderRadius: 12, padding: 12, backgroundColor: UNLOCK_TINT },
-        warningText: { fontSize: 14, fontWeight: "600", color: UNLOCK_AMBER, textAlign: "center", lineHeight: 20 },
         inlineError: { alignSelf: "stretch", backgroundColor: "#fef2f2", padding: 12, borderRadius: 8 },
         inlineErrorText: { color: "#dc2626", textAlign: "center" },
         actionBar: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8, gap: 12 },
@@ -198,12 +204,8 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
           </Text>
         )}
         {selectedLocation ? <Text style={styles.note}>{tLocation("scanningAt", { name: selectedLocation.name })}</Text> : null}
-        <Text style={styles.note}>{t("screen.rewards")}</Text>
-        {duplicate ? (
-          <Animated.View entering={SOFT_ENTER} style={styles.warning}>
-            <Text style={styles.warningText}>{t("screen.duplicate")}</Text>
-          </Animated.View>
-        ) : null}
+        <RewardsNeedConnectionNote />
+        {duplicate ? <DuplicateScanWarning /> : null}
         {(error || missingLocation) && (
           <Animated.View entering={SOFT_ENTER} style={styles.inlineError}>
             <Text style={styles.inlineErrorText}>{error ?? tLocation("errors.locationRequired")}</Text>

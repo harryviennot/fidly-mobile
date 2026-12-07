@@ -46,6 +46,7 @@ import { PerkCallout } from "@/components/levels/PerkCallout";
 import { useLevelUpSuccess } from "@/components/levels/useLevelUpSuccess";
 import { SaveForLaterButton } from "@/components/offline/SaveForLaterButton";
 import { useOfflineSave, type AttemptStart } from "@/components/offline/useOfflineSave";
+import { useScanGuards } from "@/components/offline/useScanGuards";
 import type { BankedReward, Customer, StampResponse } from "@/types/api";
 import { PressableScale } from "@/components/PressableScale";
 import { ConfirmationScaffold } from "./ConfirmationScaffold";
@@ -86,6 +87,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   const { theme, design, refreshTheme } = useTheme();
   const offline = useOfflineSave({ action: "stamp", businessId, enrollmentId });
   const { clearOffer } = offline;
+  const guards = useScanGuards({ businessId, enrollmentId });
 
   const [stamping, setStamping] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
@@ -178,6 +180,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // locked. Backing out mid-request and rescanning would mint a NEW key, which
   // is the one double-credit the idempotency key cannot close.
   const inFlight = phase !== "idle";
+  // Reward controls also go dead when the connection drops under this screen.
+  const redeemLocked = inFlight || guards.rewardsLocked;
   const hintKey = hintKeyForPhase(phase);
 
   // The route reads this to turn off the swipe-back gesture and swallow the
@@ -834,23 +838,26 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // Shared redeem CTA (same look everywhere; press-scale + medium haptic).
   // Locked while any write is in flight, a stamp included.
   const renderRedeemButton = () => (
-    <PressableScale
-      style={[styles.redeemButton, inFlight && styles.buttonDisabled]}
-      haptic="medium"
-      onPress={() => handleRedeemReward()}
-      disabled={inFlight}
-    >
-      {redeeming ? (
-        <ActivityIndicator color="#fff" />
-      ) : (
-        <>
-          <Gift size={24} color="#fff" weight="bold" />
-          <Text style={styles.redeemButtonText}>
-            {retriesDefaultRedeem ? tCommon("retry") : t("redeemReward")}
-          </Text>
-        </>
-      )}
-    </PressableScale>
+    <>
+      <PressableScale
+        style={[styles.redeemButton, redeemLocked && styles.buttonDisabled]}
+        haptic="medium"
+        onPress={() => handleRedeemReward()}
+        disabled={redeemLocked}
+      >
+        {redeeming ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <>
+            <Gift size={24} color="#fff" weight="bold" />
+            <Text style={styles.redeemButtonText}>
+              {retriesDefaultRedeem ? tCommon("retry") : t("redeemReward")}
+            </Text>
+          </>
+        )}
+      </PressableScale>
+      {guards.rewardsNote}
+    </>
   );
 
   /** The count-up counter + the card, shared by every success state. */
@@ -1225,6 +1232,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
             </Animated.View>
           )}
           {offline.offer && <SaveForLaterButton offline={offline} />}
+          {guards.waitingWarning}
       </View>
 
       {/* Named rewards the customer holds, one row each so the employee
@@ -1237,12 +1245,15 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           showsVerticalScrollIndicator={false}
         >
           {heldRewards.length > 0 ? (
-            <HeldRewardsList
-              rewards={heldRewards}
-              onRedeem={handleRedeemReward}
-              redeemingId={redeemingId}
-              disabled={inFlight}
-            />
+            <>
+              <HeldRewardsList
+                rewards={heldRewards}
+                onRedeem={handleRedeemReward}
+                redeemingId={redeemingId}
+                disabled={redeemLocked}
+              />
+              {guards.rewardsNote}
+            </>
           ) : (
             renderRedeemButton()
           )}

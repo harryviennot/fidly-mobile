@@ -23,7 +23,6 @@ import { ProximitySheet } from "@/components/ProximitySheet";
 import { JoinBusinessSheet } from "@/components/join/JoinBusinessSheet";
 import { BillingPausedScreen } from "@/components/billing/BillingPausedScreen";
 import { OfflineStatusStrip } from "@/components/offline/OfflineStatusStrip";
-import { useOfflineQueue } from "@/contexts/offline-queue-context";
 import { LobbyMainContent } from "@/components/lobby/LobbyMainContent";
 import { getLocationQR } from "@/api/locations";
 import { maybeRequestReviewOnLobby } from "@/lib/app-rating";
@@ -44,8 +43,7 @@ export default function LobbyScreen() {
   const { t: tLocation } = useTranslation("location");
   const { currentBusiness, currentMembership, memberships } = useBusiness();
   const { theme, design, signupQR, qrLoading } = useTheme();
-  const signOutToWelcome = useSignOut();
-  const { waitingCount } = useOfflineQueue();
+  const handleSignOut = useSignOut({ confirm: true });
   const { alert } = useAlert();
   const {
     scannableLocations,
@@ -189,21 +187,6 @@ export default function LobbyScreen() {
     router.dismissTo("/businesses");
   };
 
-  const handleSignOut = () => {
-    // Scans waiting on the phone get their own question; asking twice is noise.
-    if (waitingCount > 0) {
-      signOutToWelcome();
-      return;
-    }
-    alert(
-      tCommon("signOutConfirmTitle"),
-      tCommon("signOutConfirmMessage"),
-      [
-        { text: tCommon("signOutConfirmNo"), style: "cancel" },
-        { text: tCommon("signOutConfirmYes"), style: "destructive", onPress: signOutToWelcome },
-      ]
-    );
-  };
 
   // Redirect to the picker if no business is selected. Not for someone with no
   // team at all: the picker has nothing to pick, and the protected layout is

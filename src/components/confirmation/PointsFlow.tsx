@@ -50,6 +50,7 @@ import { PerkCallout } from "@/components/levels/PerkCallout";
 import { useLevelUpSuccess } from "@/components/levels/useLevelUpSuccess";
 import { SaveForLaterButton } from "@/components/offline/SaveForLaterButton";
 import { useOfflineSave, type AttemptStart } from "@/components/offline/useOfflineSave";
+import { useScanGuards } from "@/components/offline/useScanGuards";
 import { PressableScale } from "@/components/PressableScale";
 import { ConfirmationScaffold } from "./ConfirmationScaffold";
 import { StatusScreen } from "./StatusScreen";
@@ -107,6 +108,7 @@ export function PointsFlow({
   const { theme } = useTheme();
   const offline = useOfflineSave({ action: "points", businessId, enrollmentId });
   const { clearOffer } = offline;
+  const guards = useScanGuards({ businessId, enrollmentId });
 
   const [amount, setAmount] = useState("");
   const [adding, setAdding] = useState(false);
@@ -207,6 +209,8 @@ export function PointsFlow({
   const { setLocked } = useScanLock();
   // One rule, one value, for every control this screen locks.
   const lockedDim = useLockedDim(inFlight);
+  // Reward controls also go dead, and dim, when the connection drops under this screen.
+  const rewardsDim = useLockedDim(guards.rewardsLocked);
   useEffect(() => {
     setLocked(inFlight);
     return () => setLocked(false);
@@ -982,9 +986,10 @@ export function PointsFlow({
           <Animated.View entering={ACTION_ENTER} style={styles.successActions}>
             {canRedeem ? (
               <PressableScale
-                style={styles.redeemNowButton}
+                style={[styles.redeemNowButton, rewardsDim]}
                 haptic="medium"
                 onPress={() => setRewardsMenuOpen(true)}
+                disabled={guards.rewardsLocked}
               >
                 <Gift size={22} color="#fff" weight="bold" />
                 <Text style={styles.redeemNowText}>{t("reward.redeemNow")}</Text>
@@ -994,6 +999,7 @@ export function PointsFlow({
                 <Text style={styles.primaryButtonText}>{t("success.scanNext")}</Text>
               </PressableScale>
             )}
+            {canRedeem && guards.rewardsNote}
             {canRedeem && (
               <TouchableOpacity style={styles.skipButton} onPress={handleDone}>
                 <Text style={styles.cancelText}>{t("success.scanNext")}</Text>
@@ -1017,7 +1023,7 @@ export function PointsFlow({
           heldRewards={heldRewards}
           onRedeemHeld={handleRedeemHeld}
           redeemingHeldId={redeemingHeldId}
-          disabled={inFlight}
+          disabled={inFlight || guards.rewardsLocked}
         />
       </ConfirmationScaffold>
     );
@@ -1048,13 +1054,13 @@ export function PointsFlow({
           {/* Above the amount: a perk changes the bill, so it is read before charging. */}
           <PerkCallout level={program?.level} />
           {rewardReady && (
-            <Animated.View entering={SOFT_ENTER} style={styles.chipWrap}>
+            <Animated.View entering={SOFT_ENTER} style={[styles.chipWrap, rewardsDim]}>
               {/* Locked mid-request: opening the reward picker now would let a
                   redemption start on top of an add whose outcome is unknown. */}
               <PressableScale
                 style={[styles.chip, lockedDim]}
                 scaleTo={0.95}
-                disabled={inFlight}
+                disabled={inFlight || guards.rewardsLocked}
                 onPress={() => setRewardsMenuOpen(true)}
               >
                 <Gift size={18} color={theme.primaryText} weight="fill" />
@@ -1065,6 +1071,7 @@ export function PointsFlow({
                 </Text>
                 <CaretRight size={16} color={theme.primaryText} weight="bold" />
               </PressableScale>
+              {guards.rewardsNote}
             </Animated.View>
           )}
         </View>
@@ -1128,6 +1135,7 @@ export function PointsFlow({
             </Animated.View>
           )}
           {offline.offer && <SaveForLaterButton offline={offline} />}
+          {guards.waitingWarning}
         </View>
 
         <View style={styles.bottomGroup}>
@@ -1174,7 +1182,7 @@ export function PointsFlow({
         heldRewards={heldRewards}
         onRedeemHeld={handleRedeemHeld}
         redeemingHeldId={redeemingHeldId}
-        disabled={inFlight}
+        disabled={inFlight || guards.rewardsLocked}
       />
     </ConfirmationScaffold>
   );
