@@ -61,7 +61,7 @@
     "lead": "Save this scan and it goes through when you're back online.",
     "save": "Save scan",
     "rewards": "Rewards need a connection.",
-    "duplicate": "This card was scanned a few minutes ago. Save it again only for a new purchase.",
+    "duplicate": "This card already has a scan waiting on this phone. Add another only for a new purchase.",
     "full": "This phone already holds {{count}} scans. Connect to send them before saving more.",
     "saveFailed": "Couldn't save this scan. Try again.",
     "noProgramBody": "This phone needs to see the shop's card once with a connection. After that you can scan offline."

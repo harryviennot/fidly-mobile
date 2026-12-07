@@ -61,7 +61,7 @@
     "lead": "Enregistrez ce scan, il sera envoyé dès que la connexion revient.",
     "save": "Enregistrer le scan",
     "rewards": "Les récompenses demandent une connexion.",
-    "duplicate": "Cette carte a été scannée il y a quelques minutes. Enregistrez-la à nouveau seulement pour un nouvel achat.",
+    "duplicate": "Cette carte a déjà un scan en attente sur ce téléphone. N'en ajoutez un autre que pour un nouvel achat.",
     "full": "Ce téléphone garde déjà {{count}} scans. Connectez-vous pour les envoyer avant d'en enregistrer d'autres.",
     "saveFailed": "Impossible d'enregistrer ce scan. Réessayez.",
     "noProgramBody": "Ce téléphone doit voir une fois la carte du commerce avec une connexion. Ensuite, vous pourrez scanner hors connexion."

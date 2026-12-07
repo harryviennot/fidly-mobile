@@ -61,7 +61,7 @@
     "lead": "Zapisz ten skan, a zostanie wysłany, gdy połączenie wróci.",
     "save": "Zapisz skan",
     "rewards": "Nagrody wymagają połączenia.",
-    "duplicate": "Ta karta była skanowana kilka minut temu. Zapisz ją ponownie tylko przy nowym zakupie.",
+    "duplicate": "Skan tej karty już czeka na tym telefonie. Dodaj kolejny tylko przy nowym zakupie.",
     "full": "Ten telefon trzyma już {{count}} skanów. Połącz się z siecią, aby je wysłać, zanim zapiszesz kolejne.",
     "saveFailed": "Nie udało się zapisać skanu. Spróbuj ponownie.",
     "noProgramBody": "Telefon musi raz zobaczyć kartę firmy przy włączonej sieci. Potem skanujesz już bez połączenia."
