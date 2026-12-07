@@ -391,6 +391,41 @@ describe("an employee leaving while their run is in flight", () => {
   });
 });
 
+describe("a lookup that misses a card with a scan waiting", () => {
+  it("says so in the log, with counts and no ids, so a missing warning can be explained", async () => {
+    const t = setup();
+    await t.store.enqueue(newScan({ clientKey: "a", businessId: "biz-1", qrId: CARD_X }));
+    await t.controller.refresh();
+    const warnings: unknown[][] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => void warnings.push(args);
+    try {
+      expect(await t.controller.findRecentForCard("biz-2", CARD_X)).toBeNull();
+    } finally {
+      console.warn = original;
+    }
+
+    expect(warnings).toHaveLength(1);
+    expect(JSON.stringify(warnings[0])).toContain("sameCardOtherShop");
+    expect(JSON.stringify(warnings[0])).not.toContain(CARD_X);
+  });
+
+  it("stays quiet for a card nobody scanned", async () => {
+    const t = setup();
+    await t.store.enqueue(newScan({ clientKey: "a", qrId: CARD_X }));
+    const warnings: unknown[][] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => void warnings.push(args);
+    try {
+      expect(await t.controller.findRecentForCard("biz-1", CARD_Y)).toBeNull();
+    } finally {
+      console.warn = original;
+    }
+
+    expect(warnings).toEqual([]);
+  });
+});
+
 describe("a card with a scan waiting, scanned again online", () => {
   it("is found whatever the age of the waiting scan, and not once it was sent or refused", async () => {
     const t = setup();

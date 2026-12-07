@@ -19,7 +19,7 @@ export function useScanGuards(card: { businessId: string; enrollmentId: string }
     let active = true;
     findWaitingForCard(card.businessId, card.enrollmentId)
       .then((found) => active && setHasWaitingScan(found !== null))
-      .catch(() => {});
+      .catch((error) => console.warn("[offline] card lookup failed:", error instanceof Error ? error.message : error));
     return () => {
       active = false;
     };

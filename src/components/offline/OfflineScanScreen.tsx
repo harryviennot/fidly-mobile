@@ -85,7 +85,7 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
     let active = true;
     findRecentForCard(businessId, enrollmentId)
       .then((found) => active && setDuplicate(found))
-      .catch(() => {});
+      .catch((error) => console.warn("[offline] card lookup failed:", error instanceof Error ? error.message : error));
     return () => {
       active = false;
     };

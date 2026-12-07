@@ -23,3 +23,25 @@ export function waitingScanForCard(
   );
   return matches.at(-1) ?? null;
 }
+
+/**
+ * Why a lookup found nothing although this card has a scan waiting: counts of
+ * waiting scans for the same card at another shop and saved before the window,
+ * or null when no waiting scan has this card at all (the ordinary miss). For
+ * the log only; it carries no ids.
+ */
+export function explainCardMiss(
+  scans: QueuedScan[],
+  card: { businessId: string; qrId: string },
+  recent?: { now: number; windowMs: number },
+): { sameCardOtherShop: number; sameCardOutsideWindow: number } | null {
+  const sameCard = scans.filter((scan) => scan.status === "waiting" && scan.qrId === card.qrId);
+  if (sameCard.length === 0) return null;
+  return {
+    sameCardOtherShop: sameCard.filter((scan) => scan.businessId !== card.businessId).length,
+    sameCardOutsideWindow: sameCard.filter(
+      (scan) =>
+        scan.businessId === card.businessId && recent !== undefined && recent.now - Date.parse(scan.scannedAt) > recent.windowMs,
+    ).length,
+  };
+}

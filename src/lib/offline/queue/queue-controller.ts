@@ -8,6 +8,8 @@
  */
 
 import { drain, type DrainEnd, type DrainProgress, type DrainResult } from "../send/drain";
+import { explainCardMiss } from "./card-scans";
+import { DUPLICATE_WINDOW_MS } from "../constants";
 import { OfflineQueueError, type QueueStore } from "./queue-store";
 import type { NewQueuedScan, QueuedScan } from "./types";
 
@@ -159,6 +161,16 @@ export function createQueueController(deps: QueueControllerDeps): QueueControlle
     return result;
   }
 
+  /** A lookup came back empty: say so only when this card does have a scan waiting, which is what a missing warning needs explained. */
+  async function logCardMiss(businessId: string, qrId: string, recent?: { now: number; windowMs: number }) {
+    try {
+      const why = explainCardMiss(await store.list(userId), { businessId, qrId }, recent);
+      if (why) console.warn("[offline] a scan is waiting for this card but the lookup did not find it:", why);
+    } catch {
+      // The log must never turn a lookup into an error.
+    }
+  }
+
   function track(promise: Promise<unknown>) {
     const done = promise.then(
       () => undefined,
@@ -201,9 +213,17 @@ export function createQueueController(deps: QueueControllerDeps): QueueControlle
       await refresh();
     },
 
-    findRecentForCard: (businessId, qrId) => store.findRecentForCard(userId, businessId, qrId, now()),
+    async findRecentForCard(businessId, qrId) {
+      const found = await store.findRecentForCard(userId, businessId, qrId, now());
+      if (!found) await logCardMiss(businessId, qrId, { now: now(), windowMs: DUPLICATE_WINDOW_MS });
+      return found;
+    },
 
-    findWaitingForCard: (businessId, qrId) => store.findWaitingForCard(userId, businessId, qrId),
+    async findWaitingForCard(businessId, qrId) {
+      const found = await store.findWaitingForCard(userId, businessId, qrId);
+      if (!found) await logCardMiss(businessId, qrId);
+      return found;
+    },
 
     async clearForSignOut() {
       cancelFlash?.();

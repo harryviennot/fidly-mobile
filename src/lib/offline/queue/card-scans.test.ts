@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { waitingScanForCard } from "./card-scans";
+import { explainCardMiss, waitingScanForCard } from "./card-scans";
 import { CARD_X, CARD_Y, DAY, MINUTE, NOW, isoAt } from "../fake-phone";
 import type { QueuedScan } from "./types";
 
@@ -46,5 +46,28 @@ describe("a scan already waiting for the card in front of the employee", () => {
     const list = [scan({ clientKey: "first" }), scan({ clientKey: "second" })];
 
     expect(waitingScanForCard(list, card)?.clientKey).toBe("second");
+  });
+});
+
+describe("why a lookup missed a card that has a scan waiting", () => {
+  const window = { now: NOW, windowMs: 10 * MINUTE };
+
+  it("says nothing when no waiting scan has this card, which is the ordinary case", () => {
+    expect(explainCardMiss([scan({ qrId: CARD_Y })], card, window)).toBeNull();
+    expect(explainCardMiss([scan({ status: "not_added" })], card, window)).toBeNull();
+  });
+
+  it("counts a waiting scan for the same card at another shop", () => {
+    expect(explainCardMiss([scan({ businessId: "biz-2" })], card, window)).toEqual({
+      sameCardOtherShop: 1,
+      sameCardOutsideWindow: 0,
+    });
+  });
+
+  it("counts a waiting scan for the same card saved before the window", () => {
+    expect(explainCardMiss([scan({ scannedAt: isoAt(NOW - 11 * MINUTE) })], card, window)).toEqual({
+      sameCardOtherShop: 0,
+      sameCardOutsideWindow: 1,
+    });
   });
 });
