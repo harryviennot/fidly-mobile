@@ -46,3 +46,13 @@ On the build at b0302db (before the review fix round) the same steps showed the 
 
 The review round moved the lookup (`findRecentForCard` → controller / `queue/card-scans.ts`) and
 the new UUID check; one of them may compare a different id or business than the one saved.
+
+## Outcome (coordinator, re-run at 3700fcc)
+
+Not a bug. Fresh card: saved 17:35:57, reopened 17:36:37 → the warning shows. The card from the
+failed run (saved 14:23) reopened at 17:36 → no warning, and the new diagnostic logged
+`{"sameCardOtherShop": 0, "sameCardOutsideWindow": 1}`. The first run's re-open came more than
+10 minutes after its save (the machine was heavily loaded), so no warning was the designed
+behaviour (AC14, 10-minute window). The simulator's status-bar clock is overridden and is not a
+timestamp. Kept from the investigation: the miss diagnostic and the un-swallowed lookup error
+(3700fcc), and `queue/duplicate-warning.test.ts`.
