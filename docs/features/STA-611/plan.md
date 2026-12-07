@@ -209,8 +209,11 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
   Settings explains the rules in plain lines (below). When it is off, phones stop offering it;
   scans already saved still count; the server refuses late scans made after the switch-off.
 - Activity marks every late scan "made offline", with the time it arrived.
-- A scan made offline counts if the employee was allowed to scan when they made it (removed or
-  paused afterwards still counts). The server keeps when a member was paused or removed.
+- Removed or paused staff (Harry, 7 Dec, after the round 2 security review): when the owner
+  removes someone, the remove dialog asks with one ticked checkbox, "Count scans still on their
+  phone". Kept: their late scans count only if dated inside the time they were allowed to scan
+  (joined, not paused, not yet removed). Unticked, or the employee left by themselves: none count.
+  A paused employee's scans just wait on the phone and go through once unpaused (within 7 days).
 - A late scan never fails for its location: missing or no longer allowed, it is placed at the
   shop's only open location, else the member's only assigned location, else none.
 - Earning limits: a late scan can't go over the limit of the day it was made, or of the day it
@@ -224,7 +227,8 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 2. A scan counts at the time it was made, and shows in Activity marked "made offline".
 3. The phone keeps unsent scans for 7 days and reminds the employee to reconnect.
 4. Rewards need a connection: without one, the phone can't check what the customer has.
-5. A scan made offline counts if the employee was allowed to scan when they made it.
+5. A paused employee's scans wait until you unpause them. When you remove someone, you choose
+   whether the scans still on their phone count.
 6. A scan made offline can't go over your earning limit for the day it was made, or the day it's sent.
 7. If you turn offline scanning off, scans already saved on phones still count.
 
@@ -234,6 +238,8 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
   (bool, absent = true) and `settings.offline_scans_off_since` (ISO or null). Both are platform keys:
   the generic settings save can't write them, and a save that sends back what it read still works.
 - `PUT /businesses/{business_id}/offline-scanning` `{enabled}` → owner only → `{enabled, off_since}`.
+- `DELETE /memberships/{membership_id}?count_unsent_scans=true|false` (absent = false; self-leave
+  never counts).
 - Late scan while the setting is off and `scanned_at >= off_since` → 422 `OFFLINE_SCANS_OFF`.
 - Activity rows: `offline: true` and `received_at` (ISO) on late scans; absent on live ones.
 
@@ -244,10 +250,11 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 - AC25: Given an owner turns the setting off then on, then `off_since` is set then cleared, and only
   the owner can call the endpoint (an admin or a scanner gets 403); the generic settings save can't
   change either key and still succeeds when it echoes them back.
-- AC26: Given a member removed at T, when their late scan made at T-1 h arrives with their session,
-  then it credits under their name with placement by the rule above; made at T+1 min → 403, nothing
-  written. Same for a member paused at T. A live scan from a removed or paused member is refused
-  exactly as today.
+- AC26: Given a member removed at T with "count" ticked, when their late scan made at T-1 h arrives,
+  then it credits under their name with placement by the rule above; made at T+1 min, before they
+  joined, or while they were paused → 403, nothing written. Unticked or self-leave → every late scan
+  403. A paused member's late scan gets `MEMBER_PAUSED` and waits on the phone; after unpausing it
+  credits. A live scan from a removed or paused member is refused exactly as today.
 - AC27: Given a late scan with no location or a location the member can't use, then it is placed by
   the rule and never refused for location; live scans keep today's location rules.
 - AC28: Given a daily limit of 1, a customer stamped online today, and a late scan from yesterday
@@ -267,8 +274,9 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 
 - Turned off, then on again before a phone's scans arrive: they credit (the setting is on now).
   Accepted: phones that knew it was off never saved any.
-- A removed employee changes the phone clock to before the removal: accepted risk within 7 days;
-  the scans arrive marked "made offline" and the owner can void them.
+- A removed employee kept with "count" changes the phone clock to inside their allowed time:
+  accepted risk within 7 days, by the owner's choice; the scans arrive marked "made offline" and
+  can be voided. Unticked closes it completely.
 - A member removed then re-added: the current membership decides, as today.
 - Account deletion purges the removal history with the business; a deleted user's rows go with them.
 
