@@ -62,7 +62,7 @@ describe("which failed scan requests are saved on the phone", () => {
   });
 });
 
-describe("a shop that turned offline scanning off", () => {
+describe("an employee whose offline scanning is off", () => {
   it.each([
     ["the phone is offline", { online: false, loadError: null }],
     ["the customer load never reached the server", { online: true, loadError: unreachableError() }],
@@ -102,7 +102,7 @@ describe("a shop that turned offline scanning off", () => {
     expect(scanLoadErrorKey(error, { offlineOff: true })).toBe(key);
   });
 
-  it("keeps the usual load error when the shop allows offline scanning", () => {
+  it("keeps the usual load error when offline scanning is allowed", () => {
     expect(scanLoadErrorKey(unreachableError(), { offlineOff: false })).toBe("errors.loadFailed");
     expect(scanLoadErrorKey(timeoutError(), { offlineOff: false })).toBe("errors.loadFailed");
   });

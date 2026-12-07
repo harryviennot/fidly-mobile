@@ -45,7 +45,7 @@
     "key_conflict": "Already used for another scan",
     "program_changed": "The shop switched between stamps and points",
     "location_not_allowed": "You can't scan at this location",
-    "offline_off": "Offline scanning was turned off for this shop",
+    "offline_off": "Offline scanning was turned off for you at this shop",
     "rejected": "The server refused it"
   },
   "note": {

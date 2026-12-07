@@ -20,7 +20,7 @@ export type NotAddedReason =
   | "program_changed"
   /** The location is missing or not one this employee may scan at. */
   | "location_not_allowed"
-  /** The shop turned offline scanning off before this scan was made. */
+  /** Offline scanning was turned off, for the shop or for this employee, before this scan was made. */
   | "offline_off"
   /** Any other refusal the server will repeat on every try. */
   | "rejected";

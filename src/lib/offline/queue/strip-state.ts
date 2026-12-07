@@ -10,7 +10,7 @@ export interface StripInput {
   progress: DrainProgress | null;
   /** Count of scans a run just finished sending, until the strip folds away. */
   sentFlash: number | null;
-  /** Whether this phone saves scans made offline (the shop allows it). Absent means yes. */
+  /** Whether this phone saves scans made offline (the owner's switches allow it). Absent means yes. */
   canSave?: boolean;
 }
 
@@ -38,7 +38,7 @@ export function stripState(input: StripInput): StripState {
     return { kind: "sending", remaining: progress.remaining, fill };
   }
   if (input.sentFlash !== null) return { kind: "sent", count: input.sentFlash };
-  // Offline says scans are saved, which is only true while the shop allows it or some already wait.
+  // Offline says scans are saved, which is only true while saving is allowed or some already wait.
   if (!input.online && (input.canSave !== false || input.waiting > 0)) {
     return { kind: "offline", waiting: input.waiting };
   }

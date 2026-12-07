@@ -45,7 +45,7 @@
     "key_conflict": "Już użyty przy innym skanie",
     "program_changed": "Firma przeszła z pieczątek na punkty albo odwrotnie",
     "location_not_allowed": "Nie możesz skanować w tym lokalu",
-    "offline_off": "Ta firma wyłączyła skanowanie bez połączenia",
+    "offline_off": "Skanowanie bez połączenia zostało dla ciebie wyłączone w tej firmie",
     "rejected": "Serwer odrzucił skan"
   },
   "note": {

@@ -83,7 +83,7 @@ describe("what the status strip says", () => {
   });
 });
 
-describe("the strip in a shop that turned offline scanning off", () => {
+describe("the strip for an employee whose offline scanning is off", () => {
   const noSaving = { ...idle, canSave: false };
 
   it("does not tell an offline phone that scans save, because nothing does", () => {

@@ -264,6 +264,10 @@ export interface Membership {
   updated_at?: string;
   last_active_at?: string;
   scans_count?: number;
+  /** The owner's switch for this employee. Absent means on; only `false` turns it off. */
+  offline_scans_enabled?: boolean;
+  /** When the owner turned it off for this employee (ISO), or null while it is on. */
+  offline_scans_off_since?: string | null;
   business?: Business;
 }
 

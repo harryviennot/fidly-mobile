@@ -16,8 +16,8 @@ import { PointsFlow } from "@/components/confirmation/PointsFlow";
 import { ScanLockProvider, useScanLock } from "@/contexts/scan-lock-context";
 import { useOfflineQueue, useScanScreenOpen } from "@/contexts/offline-queue-context";
 import { useConnectivity } from "@/hooks/useConnectivity";
+import { useOfflineAllowed } from "@/hooks/useOfflineAllowed";
 import { OfflineScanScreen } from "@/components/offline/OfflineScanScreen";
-import { offlineAllowed } from "@/lib/offline/offline-setting";
 import { opensOfflineScreen, scanLoadErrorKey } from "@/lib/offline/save-decision";
 import type { Customer } from "@/types/api";
 
@@ -37,8 +37,9 @@ import type { Customer } from "@/types/api";
  *
  * With no connection, or when the customer load fails before the server answers
  * (unreachable or timed out), the offline scan screen takes over before any
- * error screen, and stays for this scan. A shop that turned offline scanning off
- * gets the error screen instead, saying why nothing can be saved.
+ * error screen, and stays for this scan. An employee whose offline scanning is
+ * off (the shop's switch or their own) gets the error screen instead, saying why
+ * nothing can be saved.
  */
 export default function StampScreen() {
   // The provider wraps the screen so the flows below can publish "a request is
@@ -68,7 +69,7 @@ function ConfirmationRoute() {
   // Once this scan went offline it stays offline: a connection that comes back
   // mid-entry must not swap the screen under the employee's thumb.
   const [offlineLatched, setOfflineLatched] = useState(false);
-  const offlineOn = offlineAllowed(currentBusiness);
+  const offlineOn = useOfflineAllowed();
   const goesOffline =
     offlineQueue.enabled && opensOfflineScreen({ online: isOnline, loadError, offlineAllowed: offlineOn });
   useEffect(() => {

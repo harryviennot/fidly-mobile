@@ -1,8 +1,8 @@
 /**
- * Guards that every place which offers offline saving reads the shop's setting
- * through the one rule (`offlineAllowed`), checked against the source because the
- * app has no component test runner (the rule and the decisions it feeds are
- * tested as behaviour in `lib/offline/`).
+ * Guards that every place which offers offline saving reads the setting through
+ * the one rule (`offlineAllowed`, via `useOfflineAllowed`), checked against the
+ * source because the app has no component test runner (the rule and the
+ * decisions it feeds are tested as behaviour in `lib/offline/`).
  */
 
 import { describe, expect, test } from "bun:test";
@@ -16,6 +16,7 @@ const ROUTE = read("app/(protected)/stamp/[id].tsx");
 const SAVE_HOOK = read("components/offline/useOfflineSave.tsx");
 const STRIP = read("components/offline/OfflineStatusStrip.tsx");
 const BUSINESS = read("contexts/business-context.tsx");
+const ALLOWED_HOOK = read("hooks/useOfflineAllowed.ts");
 const SENDING = [
   "lib/offline/send/drain.ts",
   "lib/offline/send/background-run.ts",
@@ -56,15 +57,30 @@ function statementAt(source: string, marker: string): string {
   return source.slice(start, source.indexOf(";", start) + 1);
 }
 
-describe("the scan route reads the shop's setting", () => {
-  test("the offline screen opens only when the shop allows it", () => {
-    expect(ROUTE).toContain("offlineAllowed(currentBusiness)");
+describe("both switches, the shop's and the employee's, are read in one place", () => {
+  test("the rule gets the current shop and the current membership", () => {
+    expect(ALLOWED_HOOK).toContain("offlineAllowed(currentBusiness, currentMembership)");
+  });
+
+  test.each([
+    ["the scan route", ROUTE],
+    ["saving for later", SAVE_HOOK],
+    ["the status strip", STRIP],
+  ])("%s asks through it and never reads either switch itself", (_where, source) => {
+    expect(source).toContain("useOfflineAllowed()");
+    expect(source).not.toMatch(/offlineAllowed\(|offline_scans_enabled/);
+  });
+});
+
+describe("the scan route reads the setting", () => {
+  test("the offline screen opens only when offline scanning is allowed", () => {
+    expect(ROUTE).toContain("const offlineOn = useOfflineAllowed();");
     const decision = statementAt(ROUTE, "const goesOffline =");
     expect(decision).toContain("opensOfflineScreen(");
     expect(decision).toContain("offlineAllowed:");
   });
 
-  test("the customer load is not skipped for an offline phone when the shop forbids offline scanning", () => {
+  test("the customer load is not skipped for an offline phone when offline scanning is off for the employee", () => {
     const load = blockAfter(ROUTE, "const loadCustomer = useCallback(");
     const skip = load.slice(0, load.indexOf("getCustomer("));
     expect(skip).toMatch(/offlineQueue\.enabled && offlineOn && !isOnline/);
@@ -78,9 +94,9 @@ describe("the scan route reads the shop's setting", () => {
   });
 });
 
-describe("saving for later reads the shop's setting", () => {
-  test("a failed request is saved or offered only when the shop allows it", () => {
-    expect(SAVE_HOOK).toContain("offlineAllowed(currentBusiness)");
+describe("saving for later reads the setting", () => {
+  test("a failed request is saved or offered only when offline scanning is allowed", () => {
+    expect(SAVE_HOOK).toContain("const allowed = useOfflineAllowed();");
     const failure = blockAfter(SAVE_HOOK, "const onFailure = useCallback(");
     expect(failure).toContain("offlineSaveDecision({");
     expect(failure.slice(failure.indexOf("offlineSaveDecision({"), failure.indexOf("});"))).toContain(
@@ -95,17 +111,17 @@ describe("saving for later reads the shop's setting", () => {
   });
 });
 
-describe("the status strip reads the shop's setting", () => {
-  test("it only promises that scans save when the shop allows saving", () => {
-    expect(STRIP).toContain("offlineAllowed(currentBusiness)");
+describe("the status strip reads the setting", () => {
+  test("it only promises that scans save when saving is allowed", () => {
+    expect(STRIP).toContain("const canSave = useOfflineAllowed();");
     const input = blockAfter(STRIP, "stripState({");
     expect(input).toMatch(/\bcanSave\b/);
   });
 });
 
 describe("scans already saved on the phone", () => {
-  test.each(SENDING)("%s sends them whatever the shop's setting says", (file) => {
-    expect(read(file)).not.toMatch(/offlineAllowed|offline_scans_enabled/);
+  test.each(SENDING)("%s sends them whatever the setting says", (file) => {
+    expect(read(file)).not.toMatch(/[oO]fflineAllowed|offline_scans_enabled/);
   });
 });
 

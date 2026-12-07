@@ -12,7 +12,7 @@ import type { NewQueuedScan } from "./queue/types";
  * - `offer`: it was sent, never answered, and the follow-up read failed too, so
  *   the screen offers "Save for later" (safe: the same key answers as a replay).
  * - `never`: the server answered, or we know what happened, or it is a redeem,
- *   or the shop turned offline scanning off.
+ *   or offline scanning is off for this employee.
  */
 export type OfflineSaveDecision = "save" | "offer" | "never";
 
@@ -23,7 +23,7 @@ export function offlineSaveDecision(input: {
   verdict?: ReconcileVerdict;
   /** The manager waived the earning limit for this scan, which nobody can do offline. */
   capOverride?: boolean;
-  /** The shop lets employees scan offline (`offlineAllowed`). Absent means yes. */
+  /** Offline scanning is on for this employee, both owner switches (`offlineAllowed`). Absent means yes. */
   offlineAllowed?: boolean;
 }): OfflineSaveDecision {
   // A reward is handed over only against the customer's live balance.
@@ -47,7 +47,7 @@ export function rewardsGate(input: { online: boolean }): { canRedeem: boolean; s
 /**
  * Whether a scanned card opens the offline screen: the phone has no connection,
  * or loading the customer never reached the server or went unanswered, and the
- * shop lets employees scan offline (absent means it does).
+ * employee may scan offline (absent means they may).
  */
 export function opensOfflineScreen(input: {
   online: boolean;
@@ -61,12 +61,12 @@ export function opensOfflineScreen(input: {
 }
 
 /**
- * The `stamp.errors` key for a customer load that failed. When the shop turned
- * offline scanning off, a load that never reached the server says so and why;
+ * The `stamp.errors` key for a customer load that failed. When offline scanning
+ * is off for this employee, a load that never reached the server says so and why;
  * every other failure keeps its usual key.
  */
-export function scanLoadErrorKey(error: unknown, shop: { offlineOff: boolean }): string {
-  if (shop.offlineOff && isNetworkFailure(error)) return "errors.offlineOff";
+export function scanLoadErrorKey(error: unknown, scanning: { offlineOff: boolean }): string {
+  if (scanning.offlineOff && isNetworkFailure(error)) return "errors.offlineOff";
   return loadErrorKey(error);
 }
 
