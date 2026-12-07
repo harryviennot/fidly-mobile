@@ -1,6 +1,6 @@
 BRANCH: feat/sta-611-offline-scans (scanner-app + backend)
 SCOPES: scanner-app, backend
-ENVIRONMENT: dev only. Backend migration 247 (`add_progress_atomic` gains `p_occurred_at`) must be applied to DEV first. Nothing here touches production.
+ENVIRONMENT: dev only. Backend migrations 247 and 248 (round 2: membership history) (`add_progress_atomic` gains `p_occurred_at`) must be applied to DEV first. Nothing here touches production.
 
 # Offline Scans Test Pass
 
@@ -58,6 +58,8 @@ ORDER BY created_at DESC LIMIT 10;
 ```
 
 **R3: Remove a daily limit** (after OFF-12): owner dashboard → Program → earning limits → off.
+
+**R4: Put Léa back on Patoune** (after OFF-19): `docker exec fidelity-backend-1 python scripts/reset_dev_fixtures.py seed --only patoune --no-strips --yes`, or invite `lea@patoune.seed.stampeo.app` again from Team.
 
 ### Known state before you start
 
@@ -247,6 +249,61 @@ Not run.
 | ACCOUNT | `lea@patoune.seed.stampeo.app` |
 | STEPS | 1. Mac: Network Link Conditioner, a profile with 10 s+ latency. 2. Scan, tap add stamp. 3. When the screen offers "Save for later", tap it. 4. Remove the profile; let it send. 5. R2. |
 | EXPECT | Exactly one row for that tap, whether the first try landed or not; if it had landed, the queued copy leaves as sent. You do NOT see two rows with one key, or two rows at all. |
+| RESET | none |
+
+### OFF-17: Offline scanning turned off by the owner [CORE]
+
+| Field | Content |
+|---|---|
+| WHY | An owner who doesn't want scans made offline must be able to stop them, without losing scans already saved on phones. |
+| DEPENDS | OFF-02 |
+| ACCOUNT | Owner (Harry) on Patoune in the dashboard; Léa on the phone |
+| STEPS | 1. Léa offline: save one scan. 2. Owner: Settings → Offline scanning → off. 3. Léa online once (the phone learns the setting), then offline again: scan a card. 4. Léa online: let the first scan send. 5. Owner: turn it back on. |
+| EXPECT | Step 2: the switch turns off at once and the "How offline scanning works" text stays. Step 3: no offline screen and no "Save scan"; the old no-connection error shows. Step 4: the scan saved before the switch-off credits (R2). You do NOT see the offline screen while it is off, and you do NOT lose the scan saved before. |
+| RESET | Step 5. |
+
+### OFF-18: Activity marks scans made offline [CORE]
+
+| Field | Content |
+|---|---|
+| WHY | The owner must be able to tell a late scan from a live one, and see when it arrived. |
+| DEPENDS | OFF-02 |
+| ACCOUNT | Owner (Harry) in the dashboard, on a phone-sized window and on desktop |
+| STEPS | 1. Open Activity after OFF-02. |
+| EXPECT | The OFF-02 scan shows at its scan time with a "made offline" mark and the time it arrived, in your time zone. Live scans above and below it have no mark. You do NOT see the arrival time as the row's main time. |
+| RESET | none |
+
+### OFF-19: A scan made before the employee was removed still counts [CORE]
+
+| Field | Content |
+|---|---|
+| WHY | A customer must not lose a stamp because the employee who scanned them left the team before the phone reconnected. |
+| DEPENDS | OFF-02 |
+| ACCOUNT | Léa on the phone; owner in the dashboard |
+| STEPS | 1. Léa offline: save one scan. 2. Owner: Team → remove Léa. 3. Léa's phone online, app open. 4. R2 for `patoune`. |
+| EXPECT | The scan credits, under Léa's name, at its scan time, marked "made offline". Léa cannot scan live any more (her next live scan is refused as before). You do NOT see the saved scan refused. |
+| RESET | R4: invite Léa back (or reseed Patoune). |
+
+### OFF-20: A scan made before the employee was paused still counts [EDGE]
+
+| Field | Content |
+|---|---|
+| WHY | Same fairness rule as OFF-19 for a paused member; scans made after the pause must not count. |
+| DEPENDS | OFF-19 |
+| ACCOUNT | Léa; owner |
+| STEPS | 1. Léa offline: save scan A. 2. Owner: pause Léa. 3. Léa's phone still offline: save scan B (change nothing else). 4. Léa online. |
+| EXPECT | Scan A credits; scan B is "not added" or waits with the paused note, and never credits while she is paused. |
+| RESET | Unpause Léa. |
+
+### OFF-21: A late scan with no known location is placed, never lost [EDGE]
+
+| Field | Content |
+|---|---|
+| WHY | A phone that never loaded a shop's locations must not lose its scans. |
+| DEPENDS | OFF-02 |
+| ACCOUNT | A scanner at a multi-location shop (Lustre, `marion@lustre.seed.stampeo.app`) |
+| STEPS | 1. Sign in online (the phone loads every shop's locations). 2. Offline: save a scan without picking a location if the screen allows. 3. Online; let it send. 4. R2 for `lustre`. |
+| EXPECT | The scan credits; its location is Marion's only assigned location if she has one, else empty. You do NOT see "not added" for a location reason. |
 | RESET | none |
 
 ---
