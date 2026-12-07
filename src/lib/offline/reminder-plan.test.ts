@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { DAY, HOUR, NOW, isoAt } from "./fake-phone";
-import { REMINDER_IDS, planReminders } from "./reminder-plan";
+import { REMINDER_IDS, planReminders, shouldOfferReminders } from "./reminder-plan";
 import type { QueuedScan } from "./types";
 
 function waitingScan(scannedAt: number): QueuedScan {
@@ -130,5 +130,17 @@ describe("which reminders to schedule and which to cancel", () => {
 
       for (const r of plan.schedule) expect(r.at).toBeGreaterThan(NOW);
     });
+  });
+});
+
+describe("when the saved screen offers reminders", () => {
+  it.each([
+    // Never answered the system question: offer, on every offline save until they do.
+    ["undetermined", true],
+    // Answered once, either way: the offer is gone, and a refusal is final.
+    ["granted", false],
+    ["denied", false],
+  ] as const)("with notifications %s the offer is shown: %s", (permission, expected) => {
+    expect(shouldOfferReminders(permission)).toBe(expected);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { stripState, type StripInput } from "./strip-state";
+import { stripCanOpen, stripState, type StripInput } from "./strip-state";
 
 const idle: StripInput = {
   online: true,
@@ -80,5 +80,18 @@ describe("what the status strip says", () => {
 
   it("lets the sent count stand until it folds away, even with a stale not-added scan on the phone", () => {
     expect(stripState({ ...idle, sentFlash: 2, notAdded: 1 })).toEqual({ kind: "sent", count: 2 });
+  });
+});
+
+describe("whether tapping the strip has anything to list", () => {
+  it.each([
+    ["offline with nothing saved", 0, 0, false],
+    ["the sent count once the queue emptied", 0, 0, false],
+    ["offline with scans saved", 2, 0, true],
+    ["scans waiting", 1, 0, true],
+    ["a scan that was not added", 0, 1, true],
+    ["a run that is sending", 3, 0, true],
+  ] as const)("%s: %s waiting, %s not added opens a list: %s", (_name, waiting, notAdded, expected) => {
+    expect(stripCanOpen({ waiting, notAdded })).toBe(expected);
   });
 });

@@ -58,3 +58,12 @@ export function planReminders(input: {
 
   return { cancel, schedule };
 }
+
+/**
+ * Whether the saved screen offers reminders: only until the employee has
+ * answered the system question once. A refusal is final, so it is not offered
+ * again.
+ */
+export function shouldOfferReminders(permission: ReminderPermission): boolean {
+  return permission === "undetermined";
+}

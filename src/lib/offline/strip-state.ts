@@ -41,3 +41,8 @@ export function stripState(input: StripInput): StripState {
   if (input.waiting > 0) return { kind: "waiting", waiting: input.waiting };
   return { kind: "hidden" };
 }
+
+/** Whether tapping the strip has scans to list: waiting ones, or ones that were not added. */
+export function stripCanOpen(counts: { waiting: number; notAdded: number }): boolean {
+  return counts.waiting + counts.notAdded > 0;
+}

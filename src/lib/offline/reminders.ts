@@ -22,7 +22,6 @@ import {
 import type { QueuedScan } from "./types";
 
 const CHANNEL_ID = "offline-scans";
-const ASKED_KEY = "offline-reminders-asked";
 const SCHEDULED_KEY = "offline-reminders-scheduled";
 
 const supported = () => Platform.OS !== "web";
@@ -42,18 +41,16 @@ export async function getReminderPermission(): Promise<ReminderPermission> {
 }
 
 /**
- * Asks for notification permission, once ever, the first time a scan is saved
- * offline. Called from nowhere else: never at launch. A refusal is final here.
+ * Fires the system's notification question. Called from nowhere but the
+ * employee tapping "Turn on reminders" on the saved screen: never at launch and
+ * never by itself.
  */
-export async function askReminderPermissionOnce(): Promise<ReminderPermission> {
-  const current = await getReminderPermission();
-  if (!supported() || current !== "undetermined") return current;
+export async function requestReminderPermission(): Promise<ReminderPermission> {
+  if (!supported()) return "denied";
   try {
-    if ((await AsyncStorage.getItem(ASKED_KEY)) !== null) return current;
-    await AsyncStorage.setItem(ASKED_KEY, new Date().toISOString());
     await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } });
   } catch {
-    return current;
+    // The answer below is what counts.
   }
   return getReminderPermission();
 }

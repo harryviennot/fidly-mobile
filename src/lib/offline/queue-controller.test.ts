@@ -9,7 +9,8 @@ import {
   shouldRetryLater,
   type OfflineQueueState,
 } from "./queue-controller";
-import { createQueueStore } from "./queue-store";
+import { serializeQueue } from "./queue-format";
+import { createQueueStore, queueStorageKey } from "./queue-store";
 import type { QueuedScan } from "./types";
 import { unreachableError } from "../../api/errors";
 
@@ -88,7 +89,13 @@ describe("saving a scan while offline", () => {
 
   it("refuses the 201st waiting scan with a reason the screen can show", async () => {
     const t = setup();
-    for (let i = 0; i < QUEUE_LIMIT; i += 1) await t.store.enqueue(newScan({ clientKey: `k${i}` }));
+    // Written in one go: 200 encrypted saves in a row is slow and proves nothing more.
+    const held: QueuedScan[] = Array.from({ length: QUEUE_LIMIT }, (_, i) => ({
+      ...newScan({ clientKey: `k${i}` }),
+      status: "waiting",
+      attempts: 0,
+    }));
+    await t.phone.storage.setItem(queueStorageKey("user-a"), serializeQueue(held));
 
     const refusedScan = await t.controller.save(screenScan({ clientKey: "one-too-many" }));
 
