@@ -16,11 +16,19 @@ import type {
   statusCodes as statusCodesType,
 } from "@react-native-google-signin/google-signin";
 import * as Sentry from "@sentry/react-native";
-import { nativeAuthStorage, nativeSessionKey, signOutOfThisDevice, supabase } from "@/lib/supabase";
+import {
+  nativeAuthStorage,
+  nativeSessionKey,
+  sessionRefresher,
+  signOutOfThisDevice,
+  supabase,
+} from "@/lib/supabase";
 import { subscribeToAuthState } from "@/lib/auth/auth-listener";
 import { createSessionController, type SessionController } from "@/lib/auth/offline-session";
 import { identityStore } from "@/lib/auth/native-identity";
 import { nativeNetwork } from "@/lib/auth/native-network";
+import { syncBackgroundTask } from "@/lib/offline/background-task";
+import { cancelReminders } from "@/lib/offline/reminders";
 import type { User, Session, AuthError } from "@supabase/supabase-js";
 import { writeLastLogin } from "@/lib/last-login";
 import { clearPendingJoinCode } from "@/lib/pending-join-code";
@@ -187,7 +195,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       identity: identityStore,
       network: nativeNetwork,
       now: Date.now,
-      offline: Platform.OS !== "web",
+      offlineCapable: Platform.OS !== "web",
+      ensureSession: () => sessionRefresher.refresh(),
+      // The session ended, so nobody is left to send what waits: stop the
+      // reminders and the background task. The queue itself stays on the phone
+      // with its owner.
+      onSignedOut: () => {
+        void cancelReminders();
+        void syncBackgroundTask(false);
+      },
     });
     controllerRef.current = controller;
 

@@ -26,7 +26,7 @@ import { TIMED_OUT, withTimeout } from "@/utils/withTimeout";
  *  request budget: the employee is mid-scan with a customer waiting. */
 export const REFRESH_TIMEOUT_MS = 8000;
 
-/** Only what this module needs of `supabase.auth.refreshSession()`. */
+/** Only what this module needs of a session refresh. */
 export interface SessionRefreshResult {
   data: { session: { access_token: string } | null };
   error: { message?: string } | null;
@@ -36,7 +36,12 @@ export interface FetchCoreDeps {
   baseUrl: string;
   fetchImpl: (url: string, init: RequestInit) => Promise<Response>;
   authHeaders: () => Record<string, string>;
-  refreshSession: () => Promise<SessionRefreshResult>;
+  /**
+   * Brings the session up to date. Told which access token the server just
+   * refused (null when the request had none), so concurrent refusals of the
+   * same token share one refresh instead of each spending the refresh token.
+   */
+  refreshSession: (rejectedToken: string | null) => Promise<SessionRefreshResult>;
   /** How long this ONE request may take before it is aborted. */
   timeoutMs: number;
   refreshTimeoutMs?: number;
@@ -107,6 +112,11 @@ async function parseBody(response: Response): Promise<unknown> {
   return response.json().catch(() => ({}));
 }
 
+/** The access token a request carried, or null when it had none. */
+function bearerToken(headers: Record<string, string>): string | null {
+  return /^Bearer (.+)$/.exec(headers.Authorization ?? "")?.[1] ?? null;
+}
+
 /** The error for a refused response, carrying the server's `Retry-After`. */
 async function refusal(response: Response, fallback: string) {
   return toApiError(
@@ -137,7 +147,7 @@ export async function requestWithAuthRetry<T>(
     // left the caller's promise pending forever — the screen's `finally` never
     // ran and the employee sat on a skeleton.
     const refreshed = await withTimeout(
-      deps.refreshSession(),
+      deps.refreshSession(bearerToken(base)),
       deps.refreshTimeoutMs ?? REFRESH_TIMEOUT_MS
     );
     if (refreshed === TIMED_OUT) {

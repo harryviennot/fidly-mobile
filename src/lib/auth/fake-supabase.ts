@@ -25,10 +25,12 @@ export interface FakeConditions {
   refreshRefused: boolean;
   /** Refresh requests take this long to answer, as on a slow first launch. */
   refreshDelayMs: number;
+  /** Refresh requests that reached the server (counted, answered or not). */
+  refreshRequests: number;
 }
 
 export function fakeConditions(initial: Partial<FakeConditions> = {}): FakeConditions {
-  return { offline: false, refreshRefused: false, refreshDelayMs: 0, ...initial };
+  return { offline: false, refreshRefused: false, refreshDelayMs: 0, refreshRequests: 0, ...initial };
 }
 
 function json(body: unknown, status = 200) {
@@ -63,6 +65,7 @@ export function fakeSupabase({ lifetime = 3600, logout, conditions }: FakeSupaba
     if (conditions?.offline) throw new TypeError("Network request failed");
     if (url.includes("grant_type=password")) return issue();
     if (url.includes("grant_type=refresh_token")) {
+      if (conditions) conditions.refreshRequests += 1;
       if (conditions?.refreshDelayMs) await new Promise((resolve) => setTimeout(resolve, conditions.refreshDelayMs));
       if (conditions?.refreshRefused) {
         return json(

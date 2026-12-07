@@ -5,8 +5,8 @@
  * refresh for about 30 seconds, and keeps the stored session when the failure
  * is the network. Waiting that out shows an employee at a counter a spinner,
  * then the welcome screen, with the refresh token still stored and valid. This
- * controller restores the session as before and, in parallel, decides whether to
- * open the app on the identity the phone remembered (see `decideLaunch`).
+ * controller restores the session and, in parallel, decides whether to open the
+ * app on the identity the phone remembered (see `decideLaunch`).
  *
  * The app is in an "offline session" when `sink.setOfflineUser` holds a user:
  * the remembered employee, with the same id the online user has, and no
@@ -31,6 +31,7 @@ import {
 import { TIMED_OUT, withTimeout } from "../../utils/withTimeout";
 import { decideLaunch, type OfflineIdentityCache } from "../offline/identity-cache";
 import type { IdentityStore } from "../offline/identity-store";
+import type { RefreshOutcome } from "./session-refresh";
 
 /** What the phone can tell about its connection. `null` is unknown. */
 export interface NetworkProbe {
@@ -108,8 +109,20 @@ export interface SessionControllerDeps {
   network: NetworkWatch;
   now: () => number;
   /** False on web, where there is no offline session. */
-  offline: boolean;
+  offlineCapable: boolean;
   patienceMs?: number;
+  /**
+   * Reads the session, refreshing it when it must. The app passes the shared
+   * refresh so that this and every other caller refresh once; defaults to
+   * supabase-js's own `getSession`.
+   */
+  ensureSession?: () => Promise<RefreshOutcome>;
+  /**
+   * The server ended the session (the refresh token was refused) or the
+   * employee signed out. Called synchronously from the auth listener, so it
+   * starts work and returns.
+   */
+  onSignedOut?: (userId: string | null) => void;
 }
 
 export interface SessionController {
@@ -129,14 +142,18 @@ export function createSessionController({
   identity,
   network,
   now,
-  offline,
+  offlineCapable,
   patienceMs = RESTORE_PATIENCE_MS,
+  ensureSession = () => client.auth.getSession(),
+  onSignedOut,
 }: SessionControllerDeps): SessionController {
   let stopped = false;
   let inOfflineSession = false;
   /** A session or a sign-out already arrived, so there is nothing left to fall back from. */
   let settled = false;
   let nudging = false;
+  /** supabase-js can announce one sign-out more than once; the app is told once per session. */
+  let signedOutReported = false;
   let lastUserId: string | null = null;
   let unsubscribeAuth: (() => void) | null = null;
   let unwatchNetwork: (() => void) | null = null;
@@ -157,18 +174,25 @@ export function createSessionController({
   function onAuthEvent(event: AuthChangeEvent, session: Session | null): void {
     if (session) {
       settled = true;
+      signedOutReported = false;
       lastUserId = session.user?.id ?? lastUserId;
       leave();
     } else if (event === "SIGNED_OUT") {
       settled = true;
       leave();
       forget(lastUserId);
+      if (signedOutReported) return;
+      signedOutReported = true;
+      try {
+        onSignedOut?.(lastUserId);
+      } catch {
+        // The listener returns to supabase-js whatever the callback does.
+      }
     }
   }
 
   function restore(): Promise<RestoreOutcome> {
-    return client.auth
-      .getSession()
+    return ensureSession()
       .then(({ data: { session }, error }): RestoreOutcome => {
         console.log(
           `[Auth] initial session: hasSession=${!!session}, expiresAt=${session?.expires_at ? new Date(session.expires_at * 1000).toISOString() : "none"}`
@@ -186,11 +210,11 @@ export function createSessionController({
       });
   }
 
-  /** Asks supabase-js for the session again once the connection is back; it refreshes if it must. */
+  /** Asks for the session again once the connection is back; it is refreshed if it must be. */
   function nudgeRefresh() {
     if (!inOfflineSession || nudging) return;
     nudging = true;
-    void withTimeout(Promise.resolve(client.auth.getSession()), REFRESH_NUDGE_TIMEOUT_MS)
+    void withTimeout(Promise.resolve(ensureSession()), REFRESH_NUDGE_TIMEOUT_MS)
       .catch(() => {})
       .finally(() => {
         nudging = false;
@@ -259,7 +283,7 @@ export function createSessionController({
       } = client.auth.onAuthStateChange(onAuthEvent);
       unsubscribeAuth = () => subscription.unsubscribe();
       const restored = restore();
-      if (offline) {
+      if (offlineCapable) {
         void decideOffline(restored).catch((err) => {
           console.warn("[Auth] offline launch decision failed; waiting for the session restore", err);
         });

@@ -219,6 +219,31 @@ describe("the 401 refresh-and-retry", () => {
     expect(headers["X-App-Version"]).toBe("2.3.0");
   });
 
+  it.each([
+    ["the token the refused request carried", { Authorization: "Bearer stale-token" }, "stale-token"],
+    ["nothing when the request went out with no token", {}, null],
+  ])("asks for the refresh with %s", async (_what, headers, expected) => {
+    // So the refresh can tell a token someone already replaced from one that
+    // is still in use, and not rotate the refresh token twice.
+    const asked: (string | null | undefined)[] = [];
+    const { fetchImpl } = recorder([jsonResponse(401, {}), jsonResponse(200, {})]);
+
+    await requestWithAuthRetry(
+      "/stamps/b1/e1",
+      { method: "POST" },
+      deps({
+        fetchImpl,
+        authHeaders: () => headers,
+        refreshSession: async (rejectedToken) => {
+          asked.push(rejectedToken);
+          return refreshOk();
+        },
+      })
+    );
+
+    expect(asked).toEqual([expected]);
+  });
+
   it("retries exactly once, never in a loop", async () => {
     const { calls, fetchImpl } = recorder([jsonResponse(401, {}), jsonResponse(401, {})]);
 

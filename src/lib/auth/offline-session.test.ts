@@ -87,6 +87,7 @@ async function openApp(options: PhoneOptions = {}) {
   const app = appState();
   subscribeToAuthState(client, app.sink);
   const net = fakeNetwork(network);
+  const signedOut: (string | null)[] = [];
   const controller = createSessionController({
     client,
     sink: app.sink,
@@ -95,20 +96,21 @@ async function openApp(options: PhoneOptions = {}) {
     identity,
     network: net,
     now: () => Date.now(),
-    offline: true,
+    offlineCapable: true,
+    onSignedOut: (userId) => signedOut.push(userId),
   });
   controller.start();
-  return { app, storage, identity, conditions, net, controller, client };
+  return { app, storage, identity, conditions, net, controller, client, signedOut };
 }
 
 describe("opening the scanner with no connection", () => {
   it("goes straight to the shops of an employee who was online two days ago, whatever the access token", async () => {
-    const started = Date.now();
     const { app, storage } = await openApp({ rememberedAgo: 2 * DAY, tokenExpiresIn: -3600 });
 
     await until(() => !app.state.loading, "the app to stop loading");
 
-    expect(Date.now() - started).toBeLessThan(1000);
+    // The remembered employee is shown while supabase-js still has no session: it keeps retrying the refresh for about 30 seconds before giving up.
+    expect(app.state.session).toBeNull();
     expect(app.isOfflineSession()).toBe(true);
     expect(app.state.offlineUser?.id).toBe("employee-1");
     expect(app.state.offlineUser?.email).toBe("employee@example.com");
@@ -167,7 +169,7 @@ describe("the connection comes back during the offline session", () => {
   });
 
   it("signs out when the server refuses the refresh token, and forgets what it remembered", async () => {
-    const { app, conditions, net, storage, identity } = await openApp();
+    const { app, conditions, net, storage, identity, signedOut } = await openApp();
     await until(() => app.isOfflineSession(), "the offline session");
 
     conditions.refreshRefused = true;
@@ -176,11 +178,13 @@ describe("the connection comes back during the offline session", () => {
     await until(() => app.effectiveId() === null, "the employee to be signed out");
 
     expect(storage.items.has(STORAGE_KEY)).toBe(false);
+    // The rest of the app is told so it can stop the reminders and the background task.
+    expect(signedOut).toEqual(["employee-1"]);
     await untilAsync(async () => (await identity.load("employee-1")) === null, "the remembered identity to go");
   });
 
   it("stays in the offline session while the refresh keeps failing for network reasons, and keeps the stored session", async () => {
-    const { app, net, storage, identity } = await openApp();
+    const { app, net, storage, identity, signedOut } = await openApp();
     await until(() => app.isOfflineSession(), "the offline session");
 
     // The phone says it is online again, but nothing gets through.
@@ -188,6 +192,7 @@ describe("the connection comes back during the offline session", () => {
     await settle(700);
 
     expect(app.isOfflineSession()).toBe(true);
+    expect(signedOut).toEqual([]);
     expect(storage.items.has(STORAGE_KEY)).toBe(true);
     expect(await identity.load("employee-1")).not.toBeNull();
   });
@@ -214,7 +219,7 @@ function stubClient(restore: () => Promise<unknown>) {
 
 async function openWithStub(
   restore: () => Promise<unknown>,
-  { network = ONLINE, patienceMs = 40, offline = true } = {}
+  { network = ONLINE, patienceMs = 40, offlineCapable = true } = {}
 ) {
   const storage = memoryStorage();
   storage.items.set(STORAGE_KEY, storedSession("employee-1", -3600));
@@ -223,6 +228,7 @@ async function openWithStub(
   const app = appState();
   const net = fakeNetwork(network);
   const stub = stubClient(restore);
+  const signedOut: (string | null)[] = [];
   const controller: SessionController = createSessionController({
     client: stub.client,
     sink: app.sink,
@@ -231,11 +237,12 @@ async function openWithStub(
     identity,
     network: net,
     now: () => Date.now(),
-    offline,
+    offlineCapable,
     patienceMs,
+    onSignedOut: (userId) => signedOut.push(userId),
   });
   controller.start();
-  return { app, net, identity, controller, ...stub };
+  return { app, net, identity, controller, signedOut, ...stub };
 }
 
 describe("a connection that looks fine but answers nothing", () => {
@@ -274,7 +281,7 @@ describe("a connection that looks fine but answers nothing", () => {
   });
 
   it("is switched off on web", async () => {
-    const { app } = await openWithStub(() => new Promise(() => {}), { network: OFFLINE, offline: false });
+    const { app } = await openWithStub(() => new Promise(() => {}), { network: OFFLINE, offlineCapable: false });
 
     await settle(120);
 
@@ -293,12 +300,13 @@ describe("what ends the offline session", () => {
   });
 
   it("ends on a sign-out and forgets the employee", async () => {
-    const { app, emit, identity } = await openWithStub(() => new Promise(() => {}), { network: OFFLINE });
+    const { app, emit, identity, signedOut } = await openWithStub(() => new Promise(() => {}), { network: OFFLINE });
     await until(() => app.isOfflineSession(), "the offline session");
 
     emit("SIGNED_OUT", null);
 
     expect(app.isOfflineSession()).toBe(false);
+    expect(signedOut).toEqual(["employee-1"]);
     await until(() => app.effectiveId() === null, "the app to show nobody");
     await untilAsync(async () => (await identity.load("employee-1")) === null, "the remembered identity to go");
   });

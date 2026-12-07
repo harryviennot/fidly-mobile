@@ -79,7 +79,7 @@ async function launch({
     identity,
     network: fakeNetwork(connection),
     now: () => Date.now(),
-    offline: true,
+    offlineCapable: true,
     patienceMs,
   });
 

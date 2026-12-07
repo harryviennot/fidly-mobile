@@ -1,29 +1,28 @@
 /**
- * Guards on how the offline session is wired, checked against the source: the
- * providers have no component tests in this repo, and each of these rules is
- * one deleted line away from signing an employee out, keeping a signed-out
- * employee's data, or freezing the auth client.
+ * Guards on how the session is wired, checked against the source: the
+ * providers and screens have no component tests in this repo, and each of these
+ * rules is one deleted line away from freezing the auth client, spending a
+ * refresh token twice, or leaving a signed-out employee's reminders running.
  *
- * Every assertion is scoped to the construct it names (one function body, one
- * call), never to the whole file.
+ * Behaviour that a test can drive is tested in `offline-session.test.ts`,
+ * `reconnect-refresh.test.ts` and `keychain-key-store.test.ts`; only wiring
+ * those cannot reach is pinned here, and every assertion is scoped to the
+ * construct it names.
  */
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 
 const HERE = import.meta.dir;
+const SRC = join(HERE, "../..");
 const read = (relative: string) => readFileSync(join(HERE, relative), "utf8");
 
 const offlineSession = read("offline-session.ts");
 const authListener = read("auth-listener.ts");
 const authContext = read("../../contexts/auth-context.tsx");
-const businessContext = read("../../contexts/business-context.tsx");
-const locationContext = read("../../contexts/location-context.tsx");
 const businessesScreen = read("../../app/(protected)/businesses.tsx");
 const largeSecureStore = read("large-secure-store.ts");
-const nativeEncryptedStore = read("native-encrypted-store.ts");
-const nativeIdentity = read("native-identity.ts");
 
 /**
  * The `{ ... }` block that follows a marker (or that the marker ends with),
@@ -42,6 +41,18 @@ function blockAfter(source: string, marker: string): string {
     }
   }
   throw new Error(`unbalanced block after "${marker}"`);
+}
+
+/** Source with its comments removed, so a sentence about a call is not taken for the call. */
+const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+
+/** Every non-test source file under `src`, as paths relative to it. */
+function sourceFiles(dir = SRC): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [relative(SRC, path)] : [];
+  });
 }
 
 describe("auth listeners stay synchronous", () => {
@@ -65,29 +76,26 @@ describe("auth listeners stay synchronous", () => {
   });
 });
 
-describe("a failed refresh never deletes the stored session", () => {
-  test("the controller has no way to remove or sign out the session itself", () => {
-    expect(offlineSession).not.toMatch(/removeItem\(/);
-    expect(offlineSession).not.toMatch(/\.signOut\(/);
-    expect(offlineSession).not.toMatch(/_removeSession/);
+describe("the session is refreshed in one place", () => {
+  test("nothing but the shared refresh calls refreshSession", () => {
+    const callers = sourceFiles().filter((file) =>
+      /\.auth\.refreshSession\(/.test(withoutComments(readFileSync(join(SRC, file), "utf8")))
+    );
+
+    expect(callers).toEqual(["lib/auth/session-refresh.ts"]);
   });
 
-  test("only a sign-out event, never an empty initial session, ends the offline session", () => {
-    const listener = blockAfter(offlineSession, "function onAuthEvent(");
-    expect(listener).toContain('event === "SIGNED_OUT"');
-    expect(listener).not.toContain("INITIAL_SESSION");
+  test("the API client and the session controller both use it", () => {
+    expect(blockAfter(read("../../api/client.ts"), "const deps: FetchCoreDeps = {")).toContain(
+      "sessionRefresher.refresh(rejectedToken)"
+    );
+    expect(blockAfter(authContext, "createSessionController(")).toContain("sessionRefresher.refresh()");
   });
 });
 
 describe("AuthProvider", () => {
   test("runs the offline session on native only", () => {
-    expect(blockAfter(authContext, "createSessionController(")).toContain('offline: Platform.OS !== "web"');
-  });
-
-  test("shows the remembered employee only while supabase-js holds no user", () => {
-    expect(authContext).toContain("const user = authUser ?? offlineUser;");
-    expect(authContext).toContain("const isOfflineSession = !authUser && !!offlineUser;");
-    expect(blockAfter(authContext, "<AuthContext.Provider")).toContain("isOfflineSession");
+    expect(blockAfter(authContext, "createSessionController(")).toContain('offlineCapable: Platform.OS !== "web"');
   });
 
   test("signing out forgets the remembered employee before the revoke call", () => {
@@ -96,41 +104,24 @@ describe("AuthProvider", () => {
     expect(forgets).toBeGreaterThan(-1);
     expect(forgets).toBeLessThan(signOut.indexOf("signOutOfThisDevice()"));
   });
+
+  test("a sign-out the server forces stops the reminders and the background task, and leaves the queue alone", () => {
+    const onSignedOut = blockAfter(authContext, "onSignedOut: () => {");
+
+    expect(onSignedOut).toContain("cancelReminders()");
+    expect(onSignedOut).toContain("syncBackgroundTask(false)");
+    expect(onSignedOut).not.toMatch(/clear|remove|delete/i);
+  });
 });
 
-describe("the remembered shops and locations", () => {
-  test("the shop list is loaded through the cache fallback, and its failure is a kind, not a message", () => {
-    const refresh = blockAfter(businessContext, "const refreshMemberships = useCallback(async (options?: { silent?: boolean }) => {");
-    expect(refresh).toContain("loadMemberships(");
-    expect(refresh).not.toMatch(/setError\(\s*err/);
-    expect(refresh).not.toMatch(/\.message/);
-  });
-
-  test("the locations are loaded through the cache fallback, and their failure is a kind, not a message", () => {
-    expect(locationContext).toContain("loadScannableLocations(");
-    expect(locationContext).not.toMatch(/setError\(\s*err/);
-    expect(locationContext).not.toMatch(/err\.message|error\.message/);
-  });
-
+describe("what the screens and storage are wired to", () => {
   test("the shop picker never prints the error value", () => {
     expect(businessesScreen).not.toMatch(/\{error\}/);
     expect(blockAfter(businessesScreen, "if (error) {")).toContain('error === "network"');
   });
 
-  test("nothing is remembered on web", () => {
-    expect(nativeIdentity).toContain('Platform.OS === "web" ? nothingRemembered');
-  });
-});
-
-describe("the session key", () => {
-  test("the session store and everything else secret share one encrypted store", () => {
+  test("the session store shares the one encrypted store with everything else secret", () => {
     expect(largeSecureStore).toContain('from "./native-encrypted-store"');
     expect(largeSecureStore).not.toContain("createEncryptedStore(");
-  });
-
-  test("its keys are written after first unlock", () => {
-    expect(blockAfter(nativeEncryptedStore, "createKeychainKeyStore(")).toContain(
-      "afterFirstUnlock: SecureStore.AFTER_FIRST_UNLOCK"
-    );
   });
 });
