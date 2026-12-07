@@ -198,7 +198,9 @@ release order: backend to prod first, then scanner 2.4.0 through the stores.
 
 ## Round 2 (owner control and fairness)
 
-STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisions"). Branches
+STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisions"; then the
+removed-staff choice and the per-employee switch). RELEASE ORDER: migrations 247 then 248 before
+the backend deploys (the cap window reads `received_at`, and a failed read lets scans through). Branches
 `feat/sta-611-round-2` (backend, scanner, stacked on round 1) and `feat/sta-611-offline-setting`
 (web). Migration 248. Ships with round 1 in scanner 2.4.0.
 
@@ -214,10 +216,13 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
   phone". Kept: their late scans count only if dated inside the time they were allowed to scan
   (joined, not paused, not yet removed). Unticked, or the employee left by themselves: none count.
   A paused employee's scans just wait on the phone and go through once unpaused (within 7 days).
-- A late scan never fails for its location: missing or no longer allowed, it is placed at the
-  shop's only open location, else the member's only assigned location, else none.
+- Locations for late scans (after the security review): a current member's late scan follows the
+  live location rules, except a location closed or deleted since, which falls back to the shop's
+  only open location, else the member's only assigned one. A removed member's counted scan is
+  placed the same way and is never refused for location.
 - Earning limits: a late scan can't go over the limit of the day it was made, or of the day it
-  is sent (every role). Partial fit takes the smaller room.
+  is sent (every role). Partial fit takes the smaller room. A late scan uses up both days: it is
+  counted in the day it was made and the day it arrived (`transactions.received_at`).
 - Phones load scannable locations for every shop the employee belongs to.
 - Per employee (Harry, 7 Dec): a switch per member on the Team page, owner-only, on by default.
   Offline saving needs both the business switch and the member's switch on. Same timing rule as
@@ -264,8 +269,9 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
   joined, or while they were paused → 403, nothing written. Unticked or self-leave → every late scan
   403. A paused member's late scan gets `MEMBER_PAUSED` and waits on the phone; after unpausing it
   credits. A live scan from a removed or paused member is refused exactly as today.
-- AC27: Given a late scan with no location or a location the member can't use, then it is placed by
-  the rule and never refused for location; live scans keep today's location rules.
+- AC27: Given a current member's late scan, then live location rules apply, except a location
+  closed since, which falls back as above; a removed member's counted scan is placed by the rule
+  and never refused for location; live scans keep today's rules.
 - AC28: Given a daily limit of 1, a customer stamped online today, and a late scan from yesterday
   with yesterday empty, then `EARNING_CAP_REACHED`; with today empty and yesterday full, the same;
   with both empty, it credits; a partial fit credits the smaller room.
