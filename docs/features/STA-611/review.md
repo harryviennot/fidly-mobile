@@ -77,3 +77,49 @@ lint clean (one older warning), web export builds.
 ## Waivers
 
 None.
+
+# Round 2 (owner control and fairness)
+
+One review across the three round 2 branches (backend `feat/sta-611-round-2`, scanner
+`feat/sta-611-round-2`, web `feat/sta-611-offline-setting`), 2026-12-07: a backend security review
+first, then coverage (AC24 to AC33), quality and a security re-check, each in a fresh context.
+Backend details are in the backend repo's review.md; this section keeps the cross-repo outcome.
+
+## Security (backend)
+
+- [HIGH, BLOCK] Removed or paused staff could keep crediting for 7 days by backdating. Harry chose
+  "owner chooses" (remove dialog, ticked by default); paused scans wait. FIXED (backend 8853b989),
+  re-checked closed. Follow-up from the re-check: a removed member's counted scans must also arrive
+  within 72 h of the removal (because the box defaults to ticked). STATUS: in the backend fix round.
+- [MED] Send-day cap window didn't bind (8x daily cap). FIXED (733e5007: `transactions.received_at`,
+  a late scan uses up the day it arrived), re-checked closed.
+- [MED] Removing a paused member re-opened the paused period. FIXED (interval on the removal row),
+  re-checked closed.
+- [MED] Late scans let unassigned staff skip location rules. FIXED (current members follow live rules,
+  closed-location fallback), re-checked closed. The plan's AC27 was updated to match.
+- [LOW] Current member's late scan dated before joining. STATUS: backend fix round (422).
+- [LOW] Release order: 247 then 248 before the backend deploys (the cap window reads `received_at`).
+  Recorded in the plan and the PRs.
+- [LOW] Settings saves rewrite the whole object (race). STA-622.
+
+## Coverage
+
+VERDICT: one BLOCK, resolved: AC27 tested the opposite of the plan because the audit read the plan
+before its update (5b10082); the behaviour is the deliberate security fix. Notes taken: AC26
+`employee_id` in the core test, AC29 customer-history route test, a removed member vs the shop
+switch, off-with-no-date (backend fix round); the stale-echo settings save bug (web, FIXED
+194141d9); plan lines updated (47304ab: AC31 message, AC32 up to 20 shops, weekly limits, AC5).
+
+## Quality
+
+VERDICT: BLOCKERS, all mechanical.
+- Scanner: prefetch comment overclaimed "every shop". FIXED 765d1e3 (plus the switch comment and one
+  `describe.each` over both switches).
+- Web: a test comment said "seven rules"; `src/api` over 30 files. FIXED 194141d9.
+- Backend: 6 comments, `transaction.py` 812 lines, 3 folders over 30. STATUS: backend fix round.
+
+## Checks after the fix round
+
+Scanner at 765d1e3: `bun test src plugins` 1323 pass, `tsc` clean, `expo lint` 0 errors (one older
+warning), web export builds. Web at 194141d9: type-check, lint and `next build` clean; full test
+run in progress.
