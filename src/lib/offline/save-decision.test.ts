@@ -1,8 +1,19 @@
 import { describe, expect, it } from "bun:test";
 
 import { NOW, isoAt } from "./fake-phone";
-import { newScanFromAttempt, offlineSaveDecision, opensOfflineScreen } from "./save-decision";
+import { newScanFromAttempt, offlineSaveDecision, opensOfflineScreen, rewardsGate } from "./save-decision";
 import { ApiError, timeoutError, unreachableError } from "../../api/errors";
+
+describe("rewards while the connection drops under an open scan screen", () => {
+  it("are available online", () => {
+    expect(rewardsGate({ online: true })).toEqual({ canRedeem: true, showNote: false });
+  });
+
+  it("cannot be redeemed offline, and the screen says why", () => {
+    // The phone cannot know what the customer holds, so no redeem control may be live.
+    expect(rewardsGate({ online: false })).toEqual({ canRedeem: false, showNote: true });
+  });
+});
 
 describe("when a scanned card opens the offline screen instead of an error", () => {
   it.each([

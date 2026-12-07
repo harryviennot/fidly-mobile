@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { drain } from "./drain";
 import { HOUR, NOW, createFakePhone, isoAt, newScan, refused } from "./fake-phone";
-import { BACKGROUND_MAX_PAUSE_MS, runBackgroundSend } from "./background-run";
+import { runBackgroundSend } from "./background-run";
 import { createQueueStore } from "./queue-store";
 import type { QueuedScan } from "./types";
 import { unreachableError } from "../../api/errors";
@@ -14,12 +14,14 @@ function setup() {
   const answers: Record<string, unknown[]> = {};
   const reminders: { remaining: number }[] = [];
   const cancelled: number[] = [];
-  const pauses: (number | undefined)[] = [];
-  const session = { userId: "user-a" as string | null };
+  const unregistered: number[] = [];
+  const sleeps: number[] = [];
+  const session = { userId: "user-a" as string | null, afterSend: () => {} };
 
   const send = async (scan: QueuedScan) => {
     attempts.push(scan.clientKey);
     const next = answers[scan.clientKey]?.shift();
+    session.afterSend();
     if (next instanceof Error) throw next;
     return { replayed: false };
   };
@@ -30,18 +32,16 @@ function setup() {
       store,
       send,
       now: () => NOW,
-      sleep: async () => {},
-      drain: (deps) => {
-        pauses.push(deps.maxPauseMs);
-        return drain(deps);
-      },
+      sleep: async (ms) => void sleeps.push(ms),
+      drain,
       reminders: {
         reschedule: async (waiting) => void reminders.push({ remaining: waiting.length }),
         cancelAll: async () => void cancelled.push(1),
       },
+      unregisterTask: async () => void unregistered.push(1),
     });
 
-  return { store, attempts, answers, reminders, cancelled, pauses, session, run };
+  return { store, attempts, answers, reminders, cancelled, unregistered, sleeps, session, run };
 }
 
 describe("a background run with scans waiting", () => {
@@ -58,14 +58,49 @@ describe("a background run with scans waiting", () => {
     expect(t.reminders).toEqual([]);
   });
 
-  it("only sits through a short rate-limit wait, so the system does not kill the run mid-sleep", async () => {
+  it("unregisters the task when the run empties the queue, and not while scans still wait", async () => {
+    const emptied = setup();
+    await emptied.store.enqueue(newScan({ clientKey: "a" }));
+    await emptied.run();
+    expect(emptied.unregistered).toEqual([1]);
+
+    const waiting = setup();
+    await waiting.store.enqueue(newScan({ clientKey: "a" }));
+    waiting.answers.a = [refused(503)];
+    await waiting.run();
+    expect(waiting.unregistered).toEqual([]);
+  });
+
+  it("waits out a short rate limit but gives the turn back instead of sleeping through a long one", async () => {
+    const short = setup();
+    await short.store.enqueue(newScan({ clientKey: "a" }));
+    short.answers.a = [refused(429, undefined, 5_000)];
+    await short.run();
+    expect(short.sleeps).toEqual([5_000]);
+    expect(short.attempts).toEqual(["a", "a"]);
+
+    const long = setup();
+    await long.store.enqueue(newScan({ clientKey: "a" }));
+    long.answers.a = [refused(429, undefined, 10 * 60_000)];
+    const outcome = await long.run();
+    expect(outcome).toBe("success");
+    expect(long.sleeps).toEqual([]);
+    expect(long.attempts).toEqual(["a"]);
+    expect(long.reminders).toEqual([{ remaining: 1 }]);
+  });
+
+  it("stops when another employee signs in mid-run, and sends nothing more with that session", async () => {
     const t = setup();
-    await t.store.enqueue(newScan({ clientKey: "a" }));
+    await t.store.enqueue(newScan({ clientKey: "a", scannedAt: isoAt(NOW - 2 * HOUR) }));
+    await t.store.enqueue(newScan({ clientKey: "b", scannedAt: isoAt(NOW - HOUR) }));
+    t.session.afterSend = () => {
+      t.session.userId = "user-b";
+    };
 
     await t.run();
 
-    expect(t.pauses).toEqual([BACKGROUND_MAX_PAUSE_MS]);
-    expect(BACKGROUND_MAX_PAUSE_MS).toBeLessThanOrEqual(30_000);
+    expect(t.attempts).toEqual(["a"]);
+    expect(t.unregistered).toEqual([]);
   });
 
   it("reschedules the reminders for what is still waiting after a server problem", async () => {
@@ -123,6 +158,7 @@ describe("a background run with scans waiting", () => {
       sleep: async () => {},
       drain,
       reminders: { reschedule: async () => {}, cancelAll: async () => {} },
+      unregisterTask: async () => {},
     });
 
     expect(outcome).toBe("failed");
@@ -144,6 +180,7 @@ describe("a background run with scans waiting", () => {
         return {};
       },
       isScanActive: () => false,
+      isOwnerSignedIn: () => true,
       now: () => NOW,
       sleep: async () => {},
     });

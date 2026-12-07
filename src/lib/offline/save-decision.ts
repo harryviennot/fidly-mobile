@@ -31,6 +31,15 @@ export function offlineSaveDecision(input: {
 }
 
 /**
+ * Whether the reward controls on a scan screen may be used. Redeeming needs the
+ * customer's live balance, so with no connection every redeem control is off
+ * and the screen says why.
+ */
+export function rewardsGate(input: { online: boolean }): { canRedeem: boolean; showNote: boolean } {
+  return { canRedeem: input.online, showNote: !input.online };
+}
+
+/**
  * Whether a scanned card opens the offline screen: the phone has no connection,
  * or loading the customer never reached the server or went unanswered.
  */

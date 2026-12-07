@@ -11,7 +11,7 @@
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
-import { supabase } from "@/lib/supabase";
+import { ensureLiveSession, sessionRefresher } from "@/lib/supabase";
 import { drain } from "./drain";
 import { runBackgroundSend } from "./background-run";
 import { getPhoneQueueStore } from "./phone-queue";
@@ -23,9 +23,14 @@ export const OFFLINE_SEND_TASK = "stampeo-offline-send";
 /** The task's own pace: the system treats it as a minimum, and 15 minutes is the floor. */
 const MINIMUM_INTERVAL_MINUTES = 15;
 
-/** The employee the stored session belongs to; reading it also brings the session back up. */
+/**
+ * The employee the stored session belongs to, once a live session exists. Both
+ * steps share the app's single session refresh, so this run never refreshes the
+ * session on its own account.
+ */
 async function signedInUserId(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
+  if (!(await ensureLiveSession())) return null;
+  const { data } = await sessionRefresher.refresh();
   return data.session?.user.id ?? null;
 }
 
@@ -41,6 +46,7 @@ TaskManager.defineTask(OFFLINE_SEND_TASK, async () => {
       reschedule: (waiting) => rescheduleReminders(waiting, { keepCadence: true }),
       cancelAll: cancelReminders,
     },
+    unregisterTask: () => syncBackgroundTask(false),
   });
   return outcome === "success"
     ? BackgroundTask.BackgroundTaskResult.Success
