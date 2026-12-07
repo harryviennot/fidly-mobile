@@ -219,6 +219,9 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 - Earning limits: a late scan can't go over the limit of the day it was made, or of the day it
   is sent (every role). Partial fit takes the smaller room.
 - Phones load scannable locations for every shop the employee belongs to.
+- Per employee (Harry, 7 Dec): a switch per member on the Team page, owner-only, on by default.
+  Offline saving needs both the business switch and the member's switch on. Same timing rule as
+  the business switch: scans saved before it was turned off still count.
 - Rewards stay online only; the setting text says why. Offline rewards = STA-620, not built.
 
 ### The rules a business reads (draft; final copy through stampeo-copywriting)
@@ -231,6 +234,7 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
    whether the scans still on their phone count.
 6. A scan made offline can't go over your earning limit for the day it was made, or the day it's sent.
 7. If you turn offline scanning off, scans already saved on phones still count.
+8. You can also turn it off for one employee from the Team page.
 
 ### Contract (all three apps)
 
@@ -240,6 +244,11 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
 - `PUT /businesses/{business_id}/offline-scanning` `{enabled}` → owner only → `{enabled, off_since}`.
 - `DELETE /memberships/{membership_id}?count_unsent_scans=true|false` (absent = false; self-leave
   never counts).
+- Membership object (scanner memberships list and dashboard team list): `offline_scans_enabled`
+  (bool, default true) and `offline_scans_off_since` (ISO or null).
+- `PUT /memberships/{membership_id}/offline-scanning` `{enabled}` → owner only →
+  `{enabled, off_since}`. Late scan from a member switched off with `scanned_at >= off_since` →
+  422 `OFFLINE_SCANS_OFF` (same code as the business switch).
 - Late scan while the setting is off and `scanned_at >= off_since` → 422 `OFFLINE_SCANS_OFF`.
 - Activity rows: `offline: true` and `received_at` (ISO) on late scans; absent on live ones.
 
@@ -269,6 +278,10 @@ STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisi
   with a reason. A cached setting is used offline.
 - AC32: Given the employee belongs to several shops, when memberships load online, then each
   shop's scannable locations are cached.
+- AC33: Given the owner turns offline scanning off for one employee at T, then that employee's phone
+  stops offering it (the others keep it), their late scan made after T gets `OFFLINE_SCANS_OFF`,
+  one made before T credits; only the owner sees and can change the switch (admin 403); a removed
+  member's "count" never counts scans made after their own switch-off.
 
 ### Edge cases
 
