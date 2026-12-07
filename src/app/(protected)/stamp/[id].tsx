@@ -150,7 +150,12 @@ function ConfirmationRoute() {
 
   // No connection, or the load never reached the server: save the scan on the phone.
   if (showOfflineScreen && !customer && currentBusiness) {
-    return <OfflineScanScreen businessId={currentBusiness.id} enrollmentId={id} />;
+    return (
+      <>
+        {lockNavigation}
+        <OfflineScanScreen businessId={currentBusiness.id} enrollmentId={id} />
+      </>
+    );
   }
 
   // Fatal load error (no customer to show).

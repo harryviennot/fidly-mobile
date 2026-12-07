@@ -9,7 +9,7 @@ import { radius, spacing, type } from "@/components/auth-ui/tokens";
 import { useOfflineQueue } from "@/contexts/offline-queue-context";
 import { useTheme } from "@/contexts/theme-context";
 import type { QueuedScan } from "@/lib/offline/types";
-import { getCurrencySymbol } from "@/utils/money";
+import { formatMoneyForDevice } from "@/utils/money";
 import { selectPluralForm } from "@/utils/plural";
 
 interface PendingScansSheetProps {
@@ -74,19 +74,19 @@ export function PendingScansSheet({ visible, onClose }: PendingScansSheetProps) 
 
   const what = (scan: QueuedScan) =>
     scan.action === "points"
-      ? t("row.amount", {
-          amount: `${(scan.amount ?? 0).toLocaleString(i18n.language, { maximumFractionDigits: 2 })} ${getCurrencySymbol()}`,
-        })
+      ? t("row.amount", { amount: formatMoneyForDevice(scan.amount ?? 0) })
       : t(`row.stamps_${selectPluralForm(i18n.language, scan.quantity ?? 1)}`, { count: scan.quantity ?? 1 });
 
   const renderRow = (scan: QueuedScan) => {
     const refused = scan.status === "not_added";
+    const whatText = what(scan);
+    const whenText = formatScanTime(scan.scannedAt, i18n.language);
     const why = refused ? (scan.reason ? t(`reason.${scan.reason}`) : null) : scan.note ? t(`note.${scan.note}`) : null;
     return (
       <View key={scan.clientKey} style={styles.row}>
         <View style={styles.rowText}>
-          <Text style={styles.what}>{what(scan)}</Text>
-          <Text style={styles.when}>{formatScanTime(scan.scannedAt, i18n.language)}</Text>
+          <Text style={styles.what}>{whatText}</Text>
+          <Text style={styles.when}>{whenText}</Text>
           {why ? <Text style={refused ? styles.whyWarning : styles.why}>{why}</Text> : null}
         </View>
         {refused ? (
@@ -95,6 +95,7 @@ export function PendingScansSheet({ visible, onClose }: PendingScansSheetProps) 
             haptic="light"
             onPress={() => void remove(scan.clientKey)}
             accessibilityRole="button"
+            accessibilityLabel={t("sheet.removeLabel", { what: whatText, when: whenText })}
           >
             <Text style={styles.removeText}>{t("sheet.remove")}</Text>
           </PressableScale>

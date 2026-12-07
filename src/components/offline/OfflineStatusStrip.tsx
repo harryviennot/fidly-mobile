@@ -21,7 +21,7 @@ import { UNLOCK_AMBER, UNLOCK_TINT, SUCCESS_GREEN } from "@/components/confirmat
 import { useOfflineQueue } from "@/contexts/offline-queue-context";
 import { useTheme } from "@/contexts/theme-context";
 import { useConnectivity } from "@/hooks/useConnectivity";
-import { stripState, type StripState } from "@/lib/offline/strip-state";
+import { stripCanOpen, stripState, type StripState } from "@/lib/offline/strip-state";
 import { withOpacity } from "@/utils/colors";
 import { selectPluralForm } from "@/utils/plural";
 import { PendingScansSheet } from "./PendingScansSheet";
@@ -59,11 +59,13 @@ export function OfflineStatusStrip() {
   }, [state]);
 
   const visible = state.kind !== "hidden";
-  // Nothing left to list: close the sheet rather than leave it empty.
-  const nothingToList = queue.waitingCount + queue.notAdded.length === 0;
+  // Offline with nothing saved, or the sent count after the queue emptied: nothing to list.
+  const canOpen = stripCanOpen({ waiting: queue.waitingCount, notAdded: queue.notAdded.length });
+  const nothingToList = !canOpen;
+  // An open sheet closes as soon as its list is empty, however it got open.
   useEffect(() => {
-    if (nothingToList) setSheetOpen(false);
-  }, [nothingToList]);
+    if (nothingToList && sheetOpen) setSheetOpen(false);
+  }, [nothingToList, sheetOpen]);
   const height = useSharedValue(visible ? ROW_HEIGHT : 0);
   useEffect(() => {
     height.value = withTiming(visible ? ROW_HEIGHT : 0, { duration: DURATION.enter, easing: EASE_OUT });
@@ -143,9 +145,10 @@ export function OfflineStatusStrip() {
         <Pressable
           style={[styles.row, warning && styles.warning]}
           onPress={() => setSheetOpen(true)}
-          accessibilityRole="button"
+          disabled={!canOpen}
+          accessibilityRole={canOpen ? "button" : "text"}
           accessibilityLabel={label(shown)}
-          accessibilityHint={t("strip.open")}
+          accessibilityHint={canOpen ? t("strip.open") : undefined}
           accessibilityElementsHidden={!visible}
           importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
         >
@@ -159,10 +162,10 @@ export function OfflineStatusStrip() {
           >
             {label(shown)}
           </Animated.Text>
-          <CaretRightIcon size={16} color={theme.textSecondary} weight="bold" />
+          {canOpen && <CaretRightIcon size={16} color={theme.textSecondary} weight="bold" />}
         </Pressable>
       </Animated.View>
-      <PendingScansSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <PendingScansSheet visible={sheetOpen && !nothingToList} onClose={() => setSheetOpen(false)} />
     </>
   );
 }

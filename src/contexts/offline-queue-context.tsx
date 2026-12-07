@@ -24,7 +24,6 @@ import {
   type SaveResult,
 } from "@/lib/offline/queue-controller";
 import {
-  askReminderPermissionOnce,
   cancelReminders,
   configureReminders,
   onReminderTapped,
@@ -177,30 +176,19 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const save = useCallback(
-    async (scan: Omit<NewQueuedScan, "userId">): Promise<SaveResult> => {
-      if (!controller) return { ok: false, reason: "storage" };
-      const result = await controller.save(scan);
-      // The first scan saved offline is when notifications are asked about, never at launch.
-      if (result.ok) void askReminderPermissionOnce();
-      return result;
-    },
-    [controller],
-  );
-
   const value = useMemo<OfflineQueueValue>(() => {
     if (!controller) return INERT;
     return {
       ...state,
       enabled: true,
       waitingCount,
-      save,
+      save: controller.save,
       remove: controller.remove,
       clearForSignOut: controller.clearForSignOut,
       findRecentForCard: controller.findRecentForCard,
       scanScreenOpened: controller.scanScreenOpened,
     };
-  }, [controller, state, waitingCount, save]);
+  }, [controller, state, waitingCount]);
 
   return <OfflineQueueContext.Provider value={value}>{children}</OfflineQueueContext.Provider>;
 }

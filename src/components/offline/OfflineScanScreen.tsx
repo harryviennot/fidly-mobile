@@ -8,6 +8,8 @@ import { XIcon } from "phosphor-react-native";
 import { useTheme } from "@/contexts/theme-context";
 import { useLocation } from "@/contexts/location-context";
 import { useOfflineQueue } from "@/contexts/offline-queue-context";
+import { useScanLock } from "@/contexts/scan-lock-context";
+import { useLockedDim } from "@/hooks/use-locked-dim";
 import { BlockButton } from "@/components/auth-ui/BlockButton";
 import { type as tokens } from "@/components/auth-ui/tokens";
 import { Keypad } from "@/components/Keypad";
@@ -54,6 +56,15 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
   const [duplicate, setDuplicate] = useState<QueuedScan | null>(null);
   // One key per screen: pressing Save twice is one scan, not two.
   const keyRef = useRef<string | null>(null);
+
+  // Leaving mid-save and rescanning would mint a new key for the same scan, so
+  // every way out is shut while it runs: the X (dimmed), the swipe, the back button.
+  const lockedDim = useLockedDim(saving);
+  const { setLocked } = useScanLock();
+  useEffect(() => {
+    setLocked(saving);
+    return () => setLocked(false);
+  }, [saving, setLocked]);
 
   const parsedAmount = parseAmount(amount, separator);
   const maxQuantity = useMemo(
@@ -144,9 +155,10 @@ export function OfflineScanScreen({ businessId, enrollmentId }: OfflineScanScree
         <Text style={styles.lead}>{programType ? t("screen.lead") : t("screen.noProgramBody")}</Text>
       </View>
       <PressableScale
-        style={styles.close}
+        style={[styles.close, lockedDim]}
         haptic="light"
         onPress={() => router.back()}
+        disabled={saving}
         accessibilityRole="button"
         accessibilityLabel={tCommon("close")}
       >

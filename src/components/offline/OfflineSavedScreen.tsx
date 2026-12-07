@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { router } from "expo-router";
@@ -8,13 +8,19 @@ import * as Haptics from "expo-haptics";
 import { useTheme } from "@/contexts/theme-context";
 import { BlockButton } from "@/components/auth-ui/BlockButton";
 import { ConfirmationScaffold } from "@/components/confirmation/ConfirmationScaffold";
-import { ACTION_ENTER, BODY_ENTER, ICON_ENTER } from "@/components/confirmation/animations";
+import { ACTION_ENTER, BODY_ENTER, ICON_ENTER, SOFT_ENTER } from "@/components/confirmation/animations";
 import { SUCCESS_GREEN, SUCCESS_TINT } from "@/components/confirmation/palette";
+import { shouldOfferReminders } from "@/lib/offline/reminder-plan";
+import { getReminderPermission, requestReminderPermission } from "@/lib/offline/reminders";
 import { selectPluralForm } from "@/utils/plural";
 
 /**
  * The scan is safe on this phone. Same shape as the online success: a check,
  * what happened, and one block back to the camera for the next customer.
+ *
+ * Until the employee has answered the system's notification question once, a
+ * line and a quiet text action offer reminders for scans that stay waiting.
+ * The question itself is asked only when they tap it.
  */
 export function OfflineSavedScreen({ waiting }: { waiting: number }) {
   const { t, i18n } = useTranslation("offline");
@@ -24,6 +30,27 @@ export function OfflineSavedScreen({ waiting }: { waiting: number }) {
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   }, []);
+
+  const [offer, setOffer] = useState(false);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getReminderPermission()
+      .then((permission) => active && setOffer(shouldOfferReminders(permission)))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function turnOnReminders() {
+    if (asking) return;
+    setAsking(true);
+    requestReminderPermission()
+      .then(() => setOffer(false))
+      .catch(() => {})
+      .finally(() => setAsking(false));
+  }
 
   const styles = useMemo(
     () =>
@@ -41,6 +68,8 @@ export function OfflineSavedScreen({ waiting }: { waiting: number }) {
         },
         title: { fontSize: 24, fontWeight: "700", color: theme.text, textAlign: "center" },
         waiting: { fontSize: 16, color: theme.textSecondary, textAlign: "center", lineHeight: 24 },
+        offer: { marginTop: 20, alignItems: "center", gap: 2, paddingHorizontal: 12 },
+        offerLine: { fontSize: 14, color: theme.textSecondary, textAlign: "center", lineHeight: 20 },
         actions: { width: "100%" },
       }),
     [theme],
@@ -59,6 +88,18 @@ export function OfflineSavedScreen({ waiting }: { waiting: number }) {
               {t(`saved.waiting_${selectPluralForm(i18n.language, waiting)}`, { count: waiting })}
             </Text>
           </Animated.View>
+          {offer && (
+            <Animated.View entering={SOFT_ENTER} style={styles.offer}>
+              <Text style={styles.offerLine}>{t("saved.remindersLine")}</Text>
+              <BlockButton
+                title={t("saved.remindersAction")}
+                variant="quiet"
+                onPress={turnOnReminders}
+                disabled={asking}
+                style={{ alignSelf: "center" }}
+              />
+            </Animated.View>
+          )}
         </View>
         <Animated.View entering={ACTION_ENTER} style={styles.actions}>
           <BlockButton

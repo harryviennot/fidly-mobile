@@ -25,6 +25,10 @@ const PROVIDER = read("contexts/offline-queue-context.tsx");
 const TASK = read("lib/offline/background-task.ts");
 const REMINDERS = read("lib/offline/reminders.ts");
 const PHONE_QUEUE = read("lib/offline/phone-queue.ts");
+const STRIP = read("components/offline/OfflineStatusStrip.tsx");
+const SHEET = read("components/offline/PendingScansSheet.tsx");
+const OFFLINE_SCREEN = read("components/offline/OfflineScanScreen.tsx");
+const SAVED_SCREEN = read("components/offline/OfflineSavedScreen.tsx");
 
 /** The `{ ... }` block that follows a marker, brace-matched. Throws when the marker is gone. */
 function blockAfter(source: string, marker: string): string {
@@ -40,6 +44,17 @@ function blockAfter(source: string, marker: string): string {
     }
   }
   throw new Error(`unterminated block after "${marker}"`);
+}
+
+/** The opening JSX tag containing `marker`, skipping the `>` of an arrow function. */
+function openingTagAround(source: string, marker: string): string {
+  const at = source.indexOf(marker);
+  if (at === -1) throw new Error(`"${marker}" is not in the source any more`);
+  const start = source.lastIndexOf("<", at);
+  for (let i = at; i < source.length; i += 1) {
+    if (source[i] === ">" && source[i - 1] !== "=") return source.slice(start, i + 1);
+  }
+  throw new Error(`unterminated tag around "${marker}"`);
 }
 
 const indexOf = (source: string, marker: string) => {
@@ -195,17 +210,28 @@ describe("reminders", () => {
     expect(REMINDERS).not.toMatch(/getExpoPushTokenAsync|getDevicePushTokenAsync/);
   });
 
-  test("permission is asked in one place, never at launch", () => {
+  test("the system question is asked in one place, and only from a tap on the saved screen", () => {
     expect(REMINDERS.match(/requestPermissionsAsync/g)?.length).toBe(1);
-    const askedIn = blockAfter(REMINDERS, "export async function askReminderPermissionOnce(");
+    const askedIn = blockAfter(REMINDERS, "export async function requestReminderPermission(");
     expect(askedIn).toContain("requestPermissionsAsync");
-    expect(LAYOUT).not.toContain("requestPermissionsAsync");
-    expect(LAYOUT).not.toContain("askReminderPermissionOnce");
+    // Nothing that runs by itself (launch, a save, the provider) may ask.
+    for (const source of [LAYOUT, PROVIDER, TASK, SIGN_OUT]) {
+      expect(source).not.toContain("requestReminderPermission");
+      expect(source).not.toContain("requestPermissionsAsync");
+    }
+    const tap = blockAfter(SAVED_SCREEN, "function turnOnReminders(");
+    expect(tap).toContain("requestReminderPermission()");
   });
 
-  test("the first offline save is what asks", () => {
-    const save = blockAfter(PROVIDER, "const save = useCallback(");
-    expect(save).toContain("askReminderPermissionOnce(");
+  test("saving a scan does not ask: the saved screen offers, and the offer follows the permission state", () => {
+    expect(PROVIDER).not.toMatch(/Permission|requestPermissions/);
+    expect(SAVED_SCREEN).toContain("shouldOfferReminders(");
+    expect(SAVED_SCREEN).toContain("getReminderPermission()");
+  });
+
+  test("the offer is a quiet text action; the scan-next block stays the only primary one", () => {
+    expect(openingTagAround(SAVED_SCREEN, "onPress={turnOnReminders}")).toContain('variant="quiet"');
+    expect(SAVED_SCREEN.match(/variant="primary"/g)?.length).toBe(1);
   });
 
   test("scheduling replaces what is there under fixed identifiers", () => {
@@ -243,5 +269,45 @@ describe("the status strip", () => {
     expect(indexOf(SCAN, "<OfflineStatusStrip")).toBeLessThan(indexOf(SCAN, "<CameraView"));
     expect(indexOf(LOBBY, "<OfflineStatusStrip")).toBeGreaterThan(indexOf(LOBBY, "{/* Business Banner */}"));
     expect(indexOf(LOBBY, "<OfflineStatusStrip")).toBeLessThan(indexOf(LOBBY, "{/* Main Content */}"));
+  });
+});
+
+describe("the status strip only opens what it can list", () => {
+  test("the row is disabled and shows no caret when there is nothing to list", () => {
+    expect(STRIP).toContain("stripCanOpen(");
+    expect(openingTagAround(STRIP, "onPress={() => setSheetOpen(true)}")).toContain("disabled={!canOpen}");
+    expect(STRIP).toContain("{canOpen && <CaretRightIcon");
+  });
+
+  test("the sheet closes whenever its list is empty, not only when the count changes", () => {
+    const closing = blockAfter(STRIP, "useEffect(() => {\n    if (nothingToList");
+    expect(closing).toContain("setSheetOpen(false)");
+    expect(STRIP).toMatch(/\[nothingToList, sheetOpen\]/);
+    expect(STRIP).toContain("visible={sheetOpen && !nothingToList}");
+  });
+});
+
+describe("the offline scan screen's way out", () => {
+  test("the X is disabled and dimmed while a save runs", () => {
+    const tag = openingTagAround(OFFLINE_SCREEN, "styles.close");
+    expect(tag).toContain("disabled={saving}");
+    expect(tag).toContain("lockedDim");
+  });
+
+  test("the swipe-back and the Android back button are shut too, through the scan lock", () => {
+    expect(OFFLINE_SCREEN).toContain("setLocked(saving)");
+    const branch = blockAfter(ROUTE, "if (showOfflineScreen && !customer && currentBusiness)");
+    expect(branch).toContain("{lockNavigation}");
+  });
+});
+
+describe("the pending scans sheet", () => {
+  test("names the scan a Remove button belongs to", () => {
+    expect(SHEET).toContain('accessibilityLabel={t("sheet.removeLabel"');
+  });
+
+  test("shows a ticket amount through the app's money formatting", () => {
+    expect(SHEET).toContain("formatMoneyForDevice(");
+    expect(SHEET).not.toContain("toLocaleString(i18n.language, { maximumFractionDigits");
   });
 });
