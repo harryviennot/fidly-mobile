@@ -1,7 +1,7 @@
 /**
  * The encrypted store the app keeps secrets in on the phone: AES keys in the
- * keychain (after first unlock, so background work can read them), ciphertext
- * in AsyncStorage. The session, the remembered identity and the offline scan
+ * keychain (after first unlock, this device only, so background work can read
+ * them), ciphertext in AsyncStorage. The session, the remembered identity and the offline scan
  * queue all go through this one instance.
  */
 import { Platform } from "react-native";
@@ -15,7 +15,7 @@ export const nativeEncryptedStore = createEncryptedStore({
   keys: createKeychainKeyStore({
     secureStore: SecureStore,
     platform: Platform.OS,
-    afterFirstUnlock: SecureStore.AFTER_FIRST_UNLOCK,
+    afterFirstUnlockThisDeviceOnly: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
   }),
   data: AsyncStorage,
   randomBytes: Crypto.getRandomBytes,
