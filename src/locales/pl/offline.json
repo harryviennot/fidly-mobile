@@ -1,11 +1,11 @@
 {
   "strip": {
     "open": "Zobacz skany zapisane na tym telefonie",
-    "offline": "Brak połączenia. Skany zapisują się na tym telefonie.",
-    "offlineWaiting_one": "Brak połączenia. 1 skan zapisany na tym telefonie.",
-    "offlineWaiting_few": "Brak połączenia. {{count}} skany zapisane na tym telefonie.",
-    "offlineWaiting_many": "Brak połączenia. {{count}} skanów zapisanych na tym telefonie.",
-    "offlineWaiting_other": "Brak połączenia. {{count}} skanu zapisanego na tym telefonie.",
+    "offline": "Brak połączenia, skany zapisane",
+    "offlineWaiting_one": "Brak połączenia, 1 skan zapisany",
+    "offlineWaiting_few": "Brak połączenia, {{count}} skany zapisane",
+    "offlineWaiting_many": "Brak połączenia, {{count}} skanów zapisanych",
+    "offlineWaiting_other": "Brak połączenia, {{count}} skanu zapisanego",
     "waiting_one": "1 skan czeka na wysłanie",
     "waiting_few": "{{count}} skany czekają na wysłanie",
     "waiting_many": "{{count}} skanów czeka na wysłanie",
@@ -27,7 +27,8 @@
     "title": "Skany na tym telefonie",
     "waiting": "Czekają na wysłanie",
     "notAdded": "Niedodane",
-    "remove": "Usuń"
+    "remove": "Usuń",
+    "removeLabel": "Usuń, {{what}}, {{when}}"
   },
   "row": {
     "stamps_one": "+1 pieczątka",
@@ -70,7 +71,9 @@
     "waiting_one": "1 skan czeka na wysłanie.",
     "waiting_few": "{{count}} skany czekają na wysłanie.",
     "waiting_many": "{{count}} skanów czeka na wysłanie.",
-    "waiting_other": "{{count}} skanu czeka na wysłanie."
+    "waiting_other": "{{count}} skanu czeka na wysłanie.",
+    "remindersLine": "Możemy przypomnieć, jeśli skany wciąż czekają.",
+    "remindersAction": "Włącz przypomnienia"
   },
   "saveForLater": "Zapisz na później",
   "signOut": {

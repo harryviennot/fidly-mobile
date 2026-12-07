@@ -1,11 +1,11 @@
 {
   "strip": {
     "open": "See the scans saved on this phone",
-    "offline": "Offline. Scans are saved on this phone.",
-    "offlineWaiting_one": "Offline. 1 scan saved on this phone.",
-    "offlineWaiting_few": "Offline. {{count}} scans saved on this phone.",
-    "offlineWaiting_many": "Offline. {{count}} scans saved on this phone.",
-    "offlineWaiting_other": "Offline. {{count}} scans saved on this phone.",
+    "offline": "Offline. Scans save on this phone.",
+    "offlineWaiting_one": "Offline. 1 scan saved.",
+    "offlineWaiting_few": "Offline. {{count}} scans saved.",
+    "offlineWaiting_many": "Offline. {{count}} scans saved.",
+    "offlineWaiting_other": "Offline. {{count}} scans saved.",
     "waiting_one": "1 scan waiting to be sent",
     "waiting_few": "{{count}} scans waiting to be sent",
     "waiting_many": "{{count}} scans waiting to be sent",
@@ -27,7 +27,8 @@
     "title": "Scans on this phone",
     "waiting": "Waiting to be sent",
     "notAdded": "Not added",
-    "remove": "Remove"
+    "remove": "Remove",
+    "removeLabel": "Remove, {{what}}, {{when}}"
   },
   "row": {
     "stamps_one": "+1 stamp",
@@ -70,7 +71,9 @@
     "waiting_one": "1 scan waiting to be sent.",
     "waiting_few": "{{count}} scans waiting to be sent.",
     "waiting_many": "{{count}} scans waiting to be sent.",
-    "waiting_other": "{{count}} scans waiting to be sent."
+    "waiting_other": "{{count}} scans waiting to be sent.",
+    "remindersLine": "Stampeo can remind you if scans are still waiting.",
+    "remindersAction": "Turn on reminders"
   },
   "saveForLater": "Save for later",
   "signOut": {

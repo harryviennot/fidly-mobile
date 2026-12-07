@@ -1,11 +1,11 @@
 {
   "strip": {
     "open": "Ver los escaneos guardados en este teléfono",
-    "offline": "Sin conexión. Los escaneos se guardan en este teléfono.",
-    "offlineWaiting_one": "Sin conexión. 1 escaneo guardado en este teléfono.",
-    "offlineWaiting_few": "Sin conexión. {{count}} escaneos guardados en este teléfono.",
-    "offlineWaiting_many": "Sin conexión. {{count}} escaneos guardados en este teléfono.",
-    "offlineWaiting_other": "Sin conexión. {{count}} escaneos guardados en este teléfono.",
+    "offline": "Sin conexión, escaneos guardados",
+    "offlineWaiting_one": "Sin conexión, 1 escaneo guardado",
+    "offlineWaiting_few": "Sin conexión, {{count}} escaneos guardados",
+    "offlineWaiting_many": "Sin conexión, {{count}} escaneos guardados",
+    "offlineWaiting_other": "Sin conexión, {{count}} escaneos guardados",
     "waiting_one": "1 escaneo pendiente de envío",
     "waiting_few": "{{count}} escaneos pendientes de envío",
     "waiting_many": "{{count}} escaneos pendientes de envío",
@@ -27,7 +27,8 @@
     "title": "Escaneos en este teléfono",
     "waiting": "Pendientes de envío",
     "notAdded": "Sin añadir",
-    "remove": "Quitar"
+    "remove": "Quitar",
+    "removeLabel": "Quitar, {{what}}, {{when}}"
   },
   "row": {
     "stamps_one": "+1 sello",
@@ -70,7 +71,9 @@
     "waiting_one": "1 escaneo pendiente de envío.",
     "waiting_few": "{{count}} escaneos pendientes de envío.",
     "waiting_many": "{{count}} escaneos pendientes de envío.",
-    "waiting_other": "{{count}} escaneos pendientes de envío."
+    "waiting_other": "{{count}} escaneos pendientes de envío.",
+    "remindersLine": "Podemos recordarte si aún quedan escaneos pendientes.",
+    "remindersAction": "Activar recordatorios"
   },
   "saveForLater": "Guardar para después",
   "signOut": {

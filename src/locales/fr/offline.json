@@ -1,11 +1,11 @@
 {
   "strip": {
     "open": "Voir les scans enregistrés sur ce téléphone",
-    "offline": "Hors connexion. Les scans sont gardés sur ce téléphone.",
-    "offlineWaiting_one": "Hors connexion. 1 scan gardé sur ce téléphone.",
-    "offlineWaiting_few": "Hors connexion. {{count}} scans gardés sur ce téléphone.",
-    "offlineWaiting_many": "Hors connexion. {{count}} scans gardés sur ce téléphone.",
-    "offlineWaiting_other": "Hors connexion. {{count}} scans gardés sur ce téléphone.",
+    "offline": "Hors connexion, scans enregistrés",
+    "offlineWaiting_one": "Hors connexion, 1 scan enregistré",
+    "offlineWaiting_few": "Hors connexion, {{count}} scans enregistrés",
+    "offlineWaiting_many": "Hors connexion, {{count}} scans enregistrés",
+    "offlineWaiting_other": "Hors connexion, {{count}} scans enregistrés",
     "waiting_one": "1 scan en attente d'envoi",
     "waiting_few": "{{count}} scans en attente d'envoi",
     "waiting_many": "{{count}} scans en attente d'envoi",
@@ -27,7 +27,8 @@
     "title": "Scans sur ce téléphone",
     "waiting": "En attente d'envoi",
     "notAdded": "Non ajoutés",
-    "remove": "Retirer"
+    "remove": "Retirer",
+    "removeLabel": "Retirer, {{what}}, {{when}}"
   },
   "row": {
     "stamps_one": "+1 tampon",
@@ -70,7 +71,9 @@
     "waiting_one": "1 scan en attente d'envoi.",
     "waiting_few": "{{count}} scans en attente d'envoi.",
     "waiting_many": "{{count}} scans en attente d'envoi.",
-    "waiting_other": "{{count}} scans en attente d'envoi."
+    "waiting_other": "{{count}} scans en attente d'envoi.",
+    "remindersLine": "On peut vous rappeler si des scans attendent encore.",
+    "remindersAction": "Activer les rappels"
   },
   "saveForLater": "Enregistrer pour plus tard",
   "signOut": {
