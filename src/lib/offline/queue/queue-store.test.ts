@@ -399,3 +399,20 @@ describe("storage that cannot be read", () => {
     expect(events).toMatchObject([{ kind: "corrupt" }]);
   });
 });
+
+describe("clearing an employee's queue", () => {
+  it("also removes the copy kept aside and the key, when the queue had become unreadable and looked empty", async () => {
+    const { store, keyItems, dataItems } = openQueue();
+    await store.enqueue(newScan({ clientKey: "k1" }));
+    // The key is lost: the queue reads as empty, and the next save keeps the unreadable value aside.
+    keyItems.clear();
+    expect(await store.list("user-a")).toEqual([]);
+    await store.enqueue(newScan({ clientKey: "k2" }));
+    expect([...dataItems.keys()].some((name) => name.endsWith(".unreadable"))).toBe(true);
+
+    await store.clear("user-a");
+
+    expect(dataItems.size).toBe(0);
+    expect(keyItems.size).toBe(0);
+  });
+});

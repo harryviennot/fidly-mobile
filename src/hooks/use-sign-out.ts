@@ -17,9 +17,10 @@ import { selectPluralForm } from "@/utils/plural";
  * through `/join` (that route sits outside both groups, so the flip does not
  * move it at all). Neither is where someone who just signed out should be.
  *
- * Whatever the employee saved on the phone is deleted with them. Scans still
- * waiting get their own question, which replaces the generic one (`confirm`)
- * rather than following it; refused scans are deleted without asking.
+ * Whatever the employee saved on the phone is deleted with them, on every
+ * sign-out: an unreadable queue shows as empty, so what it shows cannot decide
+ * whether to clear it. Scans still waiting get their own question, which
+ * replaces the generic one (`confirm`) rather than following it.
  *
  * Every sign-out in the app goes through this, so the rule holds wherever the
  * button happens to live. `confirm` makes it ask "are you sure?" first.
@@ -31,8 +32,7 @@ export function useSignOut(options: { confirm?: boolean } = {}): () => void {
   const { alert } = useAlert();
   const { t, i18n } = useTranslation("offline");
   const { t: tCommon } = useTranslation("common");
-  const { waitingCount, notAdded, clearForSignOut } = useOfflineQueue();
-  const notAddedCount = notAdded.length;
+  const { waitingCount, clearForSignOut } = useOfflineQueue();
 
   const signOutNow = useCallback(() => {
     // Route on both paths: a failed local sign-out still cleared the session in
@@ -41,10 +41,9 @@ export function useSignOut(options: { confirm?: boolean } = {}): () => void {
   }, [signOut, router]);
 
   return useCallback(() => {
-    const steps = signOutSteps({ waiting: waitingCount, notAdded: notAddedCount, confirm });
+    const steps = signOutSteps({ waiting: waitingCount, confirm });
     const proceed = () => {
-      if (steps.clearQueue) void clearForSignOut().finally(() => signOutNow());
-      else signOutNow();
+      void clearForSignOut().finally(() => signOutNow());
     };
 
     if (steps.ask === "scans") {
@@ -61,5 +60,5 @@ export function useSignOut(options: { confirm?: boolean } = {}): () => void {
     } else {
       proceed();
     }
-  }, [waitingCount, notAddedCount, confirm, i18n.language, alert, t, tCommon, clearForSignOut, signOutNow]);
+  }, [waitingCount, confirm, i18n.language, alert, t, tCommon, clearForSignOut, signOutNow]);
 }

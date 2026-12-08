@@ -16,7 +16,7 @@
  */
 
 import type { KeyStore } from "./encrypted-store";
-import { itemKindOf, type ItemKind } from "./item-kind";
+import { describeError, itemKindOf, type ItemKind } from "./item-kind";
 
 /** The keychain service the keys live in on iOS, apart from the default service. */
 export const AFTER_FIRST_UNLOCK_SERVICE = "stampeo-session-keys";
@@ -51,7 +51,7 @@ export function createKeychainKeyStore({
     console.warn(
       "[keychain] could not copy a key to the after-first-unlock service:",
       event.keyKind,
-      event.error instanceof Error ? event.error.message : "unknown error"
+      describeError(event.error)
     ),
 }: KeychainKeyStoreDeps): KeyStore {
   if (platform !== "ios") {

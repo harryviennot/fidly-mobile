@@ -12,3 +12,14 @@ export function itemKindOf(name: string): ItemKind {
   if (item.includes("offline-scan-queue")) return "queue";
   return "other";
 }
+
+/**
+ * What may be logged about a failure: its code, else its class. A native error's
+ * message can carry the item's name (an employee id on Android), and the
+ * console output travels to error reports as breadcrumbs.
+ */
+export function describeError(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" || typeof code === "number") return String(code);
+  return error instanceof Error ? error.name : typeof error;
+}

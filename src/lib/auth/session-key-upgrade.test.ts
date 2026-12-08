@@ -33,6 +33,8 @@ const keyRowName = (name: string) => `secure_key_${name}`;
 const defaultRow = (keychain: Keychain, name = SESSION_NAME) => keychain.rows.get(`${DEFAULT_SERVICE}|${keyRowName(name)}`);
 const movedRow = (keychain: Keychain, name = SESSION_NAME) =>
   keychain.rows.get(`${AFTER_FIRST_UNLOCK_SERVICE}|${keyRowName(name)}`);
+/** The key's bytes without the mark that says its item was saved with the check. */
+const keyBytesOf = (row: { value: string } | undefined) => row?.value.replace(/^v3:/, "");
 
 const clients: SupabaseClient[] = [];
 afterEach(async () => {
@@ -112,7 +114,8 @@ describe("an employee signed in on an installed build, when the app updates", ()
 
     expect(relaunched.session?.access_token).toBe("access-1");
     expect(data.items.get(SESSION_NAME)).toStartWith("v3:");
-    expect(movedRow(keychain)?.value).toBe(keyBytes);
+    // Same key bytes, now marked as an item that is only ever saved with the check.
+    expect(movedRow(keychain)?.value).toBe(`v3:${keyBytes}`);
     expect(relaunched.reports).toEqual([]);
   });
 
@@ -228,7 +231,28 @@ describe("a phone that an installed build signed in again after the app had upda
     const reopened = await launch(keychain, data);
 
     expect(reopened.session?.user.id).toBe("employee-1");
-    expect(movedRow(keychain)?.value).toBe(copiedKey);
+    expect(keyBytesOf(movedRow(keychain))).toBe(copiedKey);
     expect(reopened.reports).toEqual([]);
+  });
+});
+
+describe("a session saved with the check, after the update", () => {
+  it("is not taken back to a value without the check by someone who can write storage but not the keychain", async () => {
+    const { keychain, data } = await signedInOnInstalledBuild();
+    const { client } = await launch(keychain, data);
+    await client.auth.refreshSession();
+    await client.auth.stopAutoRefresh();
+    expect((await launch(keychain, data)).session?.user.id).toBe("employee-1");
+
+    // CTR is malleable: the same counter and ciphertext with a bit flipped, as a value without the check.
+    const [counterHex, ciphertextHex] = data.items.get(SESSION_NAME)!.slice(3).split(":");
+    const bytes = Buffer.from(ciphertextHex, "hex");
+    bytes[2] ^= 0x01;
+    data.items.set(SESSION_NAME, `v2:${counterHex}:${bytes.toString("hex")}`);
+
+    const opened = await launch(keychain, data);
+
+    expect(opened.session).toBeNull();
+    expect(opened.reports).toEqual([{ reason: "downgrade", item: "session" }]);
   });
 });
