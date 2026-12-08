@@ -16,6 +16,7 @@
  */
 
 import type { KeyStore } from "./encrypted-store";
+import { itemKindOf, type ItemKind } from "./item-kind";
 
 /** The keychain service the keys live in on iOS, apart from the default service. */
 export const AFTER_FIRST_UNLOCK_SERVICE = "stampeo-session-keys";
@@ -32,17 +33,6 @@ export interface SecureStoreLike {
   deleteItemAsync: (key: string, options?: SecureStoreOptions) => Promise<void>;
 }
 
-/** What a key protects. The key's own name carries an employee's id, so only this is ever logged. */
-export type KeyKind = "session" | "identity" | "queue" | "other";
-
-export function keyKindOf(key: string): KeyKind {
-  const item = key.replace(/^secure_key_/, "");
-  if (item.startsWith("sb-")) return "session";
-  if (item.includes("offline-identity")) return "identity";
-  if (item.includes("offline-scan-queue")) return "queue";
-  return "other";
-}
-
 export interface KeychainKeyStoreDeps {
   secureStore: SecureStoreLike;
   /** `Platform.OS`. */
@@ -50,7 +40,7 @@ export interface KeychainKeyStoreDeps {
   /** `SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`. */
   afterFirstUnlockThisDeviceOnly: number;
   /** Told about a copy that did not complete; never shown to the employee. */
-  report?: (event: { kind: "move_failed"; keyKind: KeyKind; error: unknown }) => void;
+  report?: (event: { kind: "move_failed"; keyKind: ItemKind; error: unknown }) => void;
 }
 
 export function createKeychainKeyStore({
@@ -90,7 +80,7 @@ export function createKeychainKeyStore({
       await secureStore.deleteItemAsync(key);
     } catch (error) {
       try {
-        report({ kind: "move_failed", keyKind: keyKindOf(key), error });
+        report({ kind: "move_failed", keyKind: itemKindOf(key), error });
       } catch {
         // A broken reporter must not turn a harmless failed copy into a failed read.
       }

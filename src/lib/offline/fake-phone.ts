@@ -4,7 +4,7 @@
  * scan builder, and an `ApiError` factory. Used by the `*.test.ts` files here, never by app code.
  */
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { ApiError } from "../../api/errors";
 import { createEncryptedStore } from "../auth/encrypted-store";
@@ -49,6 +49,8 @@ export function createFakePhone() {
       },
     },
     randomBytes: (n) => new Uint8Array(randomBytes(n)),
+    sha256: async (bytes) => new Uint8Array(createHash("sha256").update(bytes).digest()),
+    report: () => {},
   });
   return { storage, keyItems, dataItems, faults };
 }

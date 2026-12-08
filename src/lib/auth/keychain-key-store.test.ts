@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { randomBytes } from "node:crypto";
 
 import { createEncryptedStore } from "./encrypted-store";
 import { fakeSupabase, memoryStorage, scannerClient } from "./fake-supabase";
@@ -7,77 +6,21 @@ import {
   AFTER_FIRST_UNLOCK_SERVICE,
   createKeychainKeyStore,
   type KeychainKeyStoreDeps,
-  type SecureStoreLike,
-  type SecureStoreOptions,
 } from "./keychain-key-store";
+import { createLegacyEncryptedStore } from "./legacy-store-fixture";
+import {
+  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+  DEFAULT_SERVICE,
+  fakeKeychain,
+  nodeRandomBytes,
+  nodeSha256,
+  WHEN_UNLOCKED,
+  type Keychain,
+} from "./store-test-support";
 
-const AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY = 1;
-const WHEN_UNLOCKED = 5;
-const DEFAULT_SERVICE = "app";
-
-interface KeychainRow {
-  value: string;
-  accessible: number;
-}
-
-/**
- * The iOS keychain as expo-secure-store drives it: a row is addressed by
- * service and key, a write to an existing row replaces its value and leaves its
- * accessibility class alone, and an item readable only when unlocked cannot be
- * read while the phone is locked.
- */
-function fakeKeychain() {
-  const rows = new Map<string, KeychainRow>();
-  const faults = {
-    locked: false,
-    failSetIn: null as string | null,
-    failDeleteIn: null as string | null,
-    dropSetsIn: null as string | null,
-    /** The Nth read in this service answers with what the keychain held when it was asked, but only once this opens. */
-    stallRead: null as { service: string; number: number; until: Promise<void> } | null,
-  };
-  const calls = { setsIn: [] as string[], readsIn: {} as Record<string, number> };
-  const address = (key: string, options?: SecureStoreOptions) =>
-    `${options?.keychainService ?? DEFAULT_SERVICE}|${key}`;
-
-  const store: SecureStoreLike = {
-    async getItemAsync(key, options) {
-      const service = options?.keychainService ?? DEFAULT_SERVICE;
-      calls.readsIn[service] = (calls.readsIn[service] ?? 0) + 1;
-      const row = rows.get(address(key, options));
-      if (row && faults.locked && row.accessible === WHEN_UNLOCKED) throw new Error("item not available while locked");
-      const answer = row ? row.value : null;
-      const stall = faults.stallRead;
-      if (stall && stall.service === service && stall.number === calls.readsIn[service]) await stall.until;
-      return answer;
-    },
-    async setItemAsync(key, value, options) {
-      const service = options?.keychainService ?? DEFAULT_SERVICE;
-      calls.setsIn.push(service);
-      if (faults.failSetIn === service) throw new Error("keychain write refused");
-      if (faults.dropSetsIn === service) return;
-      const existing = rows.get(address(key, options));
-      rows.set(address(key, options), {
-        value,
-        accessible: existing ? existing.accessible : (options?.keychainAccessible ?? WHEN_UNLOCKED),
-      });
-    },
-    async deleteItemAsync(key, options) {
-      const service = options?.keychainService ?? DEFAULT_SERVICE;
-      if (faults.failDeleteIn === service) throw new Error("keychain delete refused");
-      rows.delete(address(key, options));
-    },
-  };
-  return { store, rows, faults, calls };
-}
-
-type Keychain = ReturnType<typeof fakeKeychain>;
-
-const bytes = (n: number) => new Uint8Array(randomBytes(n));
-
-/** Keys kept the default way: in the default service, readable only while the phone is unlocked. */
+/** An installed build's storage: its key in the default service, readable only while the phone is unlocked. */
 function installWithDefaultKeys(keychain: Keychain, data = memoryStorage()) {
-  const storage = createEncryptedStore({ keys: keychain.store, data, randomBytes: bytes });
+  const storage = createLegacyEncryptedStore({ keys: keychain.store, data, randomBytes: nodeRandomBytes });
   return { storage, data };
 }
 
@@ -94,7 +37,7 @@ function openWithAfterFirstUnlockKeys(
     afterFirstUnlockThisDeviceOnly: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
     report,
   });
-  return createEncryptedStore({ keys, data, randomBytes: bytes });
+  return createEncryptedStore({ keys, data, randomBytes: nodeRandomBytes, sha256: nodeSha256, report: () => {} });
 }
 
 const SESSION = JSON.stringify({ access_token: "access-from-before", refresh_token: "refresh-from-before" });
@@ -297,7 +240,13 @@ describe("telling what went wrong with a copy", () => {
         platform: "ios",
         afterFirstUnlockThisDeviceOnly: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
       });
-      await createEncryptedStore({ keys, data: before.data, randomBytes: bytes }).getItem("offline-scan-queue.v1.user-123");
+      await createEncryptedStore({
+        keys,
+        data: before.data,
+        randomBytes: nodeRandomBytes,
+        sha256: nodeSha256,
+        report: () => {},
+      }).getItem("offline-scan-queue.v1.user-123");
     } finally {
       console.warn = warn;
     }
