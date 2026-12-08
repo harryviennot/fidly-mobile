@@ -73,6 +73,12 @@ ORDER BY created_at DESC LIMIT 10;
   "An unexpected error occurred", then Retry led to the join screen. Retry is fixed and two
   related races too (6d813a6); the first error was not reproduced. Before OFF-01, cold-start
   the app online with an expired token (sign in, wait over an hour) three times: lobby each time.
+- **Simulator notes (QA run 8 Dec):** the simulator's connectivity always reads online, so the
+  offline strip never shows before a scan there; "offline" on a simulator = point the API at an
+  unreachable address (or stop the backend), and resending happens on foreground or relaunch.
+  The owner's switches reach a phone on sign-in, cold start, and (after the QA fix) on foreground
+  after 5 minutes. A brand-new shop with no active card design can't save offline until the phone
+  has seen its card once (dev's pass-type pool is often empty, so new dev shops can't activate one).
 - **Android notification icon:** no Stampeo small icon exists yet, so Android shows a plain
   shape in the status bar. Not a failure of OFF-10.
 
@@ -143,7 +149,7 @@ ORDER BY created_at DESC LIMIT 10;
 | DEPENDS | OFF-01 |
 | ACCOUNT | `lea@patoune.seed.stampeo.app` |
 | STEPS | 1. Offline, save a scan for card A. 2. Scan card A again. 3. Save anyway. 4. Scan card B. |
-| EXPECT | Step 2 shows a warning that this card already has a scan waiting (with how long ago); saving is still allowed (step 3 adds a second waiting scan). Card B shows no warning. You do NOT see the save blocked. |
+| EXPECT | Step 2 shows a warning that this card already has a scan waiting on this phone; saving is still allowed (step 3 adds a second waiting scan). Card B shows no warning. You do NOT see the save blocked. |
 | RESET | R1 |
 
 ### OFF-07: Opening the app offline [CORE]
