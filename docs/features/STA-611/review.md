@@ -123,3 +123,25 @@ VERDICT: BLOCKERS, all mechanical.
 Scanner at 765d1e3: `bun test src plugins` 1323 pass, `tsc` clean, `expo lint` 0 errors (one older
 warning), web export builds. Web at 194141d9: type-check, lint and `next build` clean; full test
 run in progress.
+
+## QA (2026-12-08, simulator, round 2 backend on dev)
+
+Runbook `docs/qa/offline.md`, QA agent:
+- PASS: OFF-01 to 06, 08, 09, 12, 16 to 22.
+- FAIL: F03, cold start signed out.
+- SKIPPED: OFF-07 (needs a one-hour token expiry), OFF-10, 11 and 15 (real phone, Harry), OFF-13 (unit-tested).
+- BLOCKED: OFF-14 (the test browser was busy).
+
+What QA's notes changed:
+- Foreground refreshes the owner's switches, and waiting scans retry while the phone looks online but the server is unreachable (421b22b).
+- Runbook clarified (408441f).
+
+F03: a stored value read with the wrong key gave garbage (AES-CTR has no integrity check), and
+supabase-js signed the employee out. The update path from 2.3.x is proven safe by a test.
+- Fixed in f56af76: an HMAC check on v3 values, no key minted over a value, ordered writes.
+- Security review of the fix: no BLOCK. MED (a downgrade to v2 stripped the check) and three
+  LOWs (subkeys, clearing the queue on every sign-out, item names in logs) fixed in 161ebfb.
+- Re-checked on the simulator: a cold start stayed signed in.
+
+Final checks at 161ebfb: `bun test src plugins` 1390 pass, `tsc` clean, `expo lint` 0 errors,
+web export builds.
