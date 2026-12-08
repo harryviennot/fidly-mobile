@@ -39,3 +39,17 @@ The lobby of Patoune (or the shop picker), still signed in.
 ## Hypothesis (optional, clearly speculative)
 
 The session store returns the raw encrypted value when the keychain key is not readable (the keychain-class change, OFF-15 area), and auth-js then tries to set `user` on that string. An unreadable stored session should be treated as "no session" without an error toast, and the failure may be what F01 saw as "An unexpected error occurred".
+
+## Outcome (coordinator, after f56af76)
+
+Root cause (implementer): a session value read with a different key than the one that wrote it.
+AES-CTR has no integrity check, so the wrong key gave bytes that supabase-js choked on. On this
+simulator, the likeliest path is builds run out of order (an older store made a second key in the
+default service while the 2.4 key sat in the after-first-unlock service). Two real races also
+existed on `origin/dev` (two first writers each minting a key; a key minted next to a value it
+can't open). The 2.3.x → 2.4.0 update path is proven safe by `session-key-upgrade.test.ts`.
+
+Fix f56af76: v3 values carry an HMAC-SHA256 check (a wrong key reads as nothing, reported once);
+no key is minted while a value exists (the old value is kept aside); writes to one item run in
+order. Re-check on the simulator at f56af76, online cold start with a stored session from an
+earlier build: signed in, lobby shown, no error. Security review of the crypto: requested.
