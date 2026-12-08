@@ -36,3 +36,27 @@ export function isMembershipsResolved(input: {
   if (!input.userId || input.resolvedFor !== input.userId) return false;
   return !(input.loading && input.membershipCount === 0);
 }
+
+/** How long the shop list stays as it is before coming back to the app asks for it again. */
+export const MEMBERSHIPS_REFRESH_MS = 5 * 60_000;
+
+/**
+ * Whether coming back to the foreground should reload the shop list, so the
+ * owner's switches reach a phone that stayed open. Only while online, only when
+ * the last answer from the server is at least five minutes old, and not within
+ * five minutes of the last try, so a server that is down is not asked at every
+ * foreground. A time ahead of the clock (the clock was set back) is no proof of
+ * freshness.
+ */
+export function shouldRefreshMemberships(input: {
+  now: number;
+  /** When the shop list last came from the server, or null if it never has. */
+  lastLoadedAt: number | null;
+  /** When the shop list was last asked for, answered or not, or null if never. */
+  lastAttemptAt: number | null;
+  online: boolean;
+}): boolean {
+  if (!input.online) return false;
+  const old = (at: number | null) => at === null || input.now - at >= MEMBERSHIPS_REFRESH_MS || at > input.now;
+  return old(input.lastLoadedAt) && old(input.lastAttemptAt);
+}

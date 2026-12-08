@@ -260,6 +260,8 @@ describe("signing out", () => {
     const proceed = blockAfter(SIGN_OUT, "const proceed = () => {");
     expect(proceed.indexOf("clearForSignOut()")).toBeGreaterThan(-1);
     expect(proceed.indexOf("clearForSignOut()")).toBeLessThan(proceed.indexOf("signOutNow()"));
+    // On every sign-out, whatever the counts say: an unreadable queue counts as empty.
+    expect(proceed).not.toMatch(/\bif\b/);
     // Both questions end in the same step.
     expect(SIGN_OUT.match(/onPress: proceed/g)?.length).toBe(2);
   });

@@ -39,12 +39,13 @@
   },
   "reason": {
     "too_old": "Older than 7 days",
-    "time_invalid": "The phone's clock was off",
+    "time_invalid": "The phone's clock was off, or the scan was made before you joined this shop",
     "card_not_found": "Not a card from this shop",
     "limit_reached": "The customer had reached their limit",
     "key_conflict": "Already used for another scan",
     "program_changed": "The shop switched between stamps and points",
     "location_not_allowed": "You can't scan at this location",
+    "offline_off": "Offline scanning was turned off for you at this shop",
     "rejected": "The server refused it"
   },
   "note": {

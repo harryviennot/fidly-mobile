@@ -8,7 +8,7 @@ export type QueuedScanStatus = "waiting" | "not_added";
 export type NotAddedReason =
   /** Older than seven days when it came up for sending. */
   | "too_old"
-  /** The server could not accept the time on the scan (phone clock far off). */
+  /** The server could not accept the time on the scan (phone clock far off, or dated before the employee joined). */
   | "time_invalid"
   /** The server does not know the card, or it belongs to another shop. */
   | "card_not_found"
@@ -20,6 +20,8 @@ export type NotAddedReason =
   | "program_changed"
   /** The location is missing or not one this employee may scan at. */
   | "location_not_allowed"
+  /** Offline scanning was turned off, for the shop or for this employee, before this scan was made. */
+  | "offline_off"
   /** Any other refusal the server will repeat on every try. */
   | "rejected";
 

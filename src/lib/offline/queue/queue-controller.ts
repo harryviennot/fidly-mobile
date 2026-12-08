@@ -16,7 +16,7 @@ import type { NewQueuedScan, QueuedScan } from "./types";
 /** How long the "N sent" line stays before the strip folds away. */
 export const SENT_FLASH_MS = 2000;
 
-/** How often to try again while the last run left scans waiting on a server problem. */
+/** How often to try again while `shouldRetryLater` holds. */
 export const RETRY_INTERVAL_MS = 120_000;
 
 export interface OfflineQueueState {
@@ -82,11 +82,6 @@ export const EMPTY_QUEUE_STATE: OfflineQueueState = {
   sentFlash: null,
   lastEnd: null,
 };
-
-/** Whether the provider should schedule another run in `RETRY_INTERVAL_MS`. */
-export function shouldRetryLater(input: { lastEnd: DrainEnd | null; online: boolean; waiting: number }): boolean {
-  return input.lastEnd === "retry_later" && input.online && input.waiting > 0;
-}
 
 const sameScans = (a: QueuedScan[], b: QueuedScan[]) => JSON.stringify(a) === JSON.stringify(b);
 

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
 import { NOW, isoAt } from "./fake-phone";
-import { newScanFromAttempt, offlineSaveDecision, opensOfflineScreen, rewardsGate } from "./save-decision";
+import {
+  newScanFromAttempt,
+  offlineSaveDecision,
+  opensOfflineScreen,
+  rewardsGate,
+  scanLoadErrorKey,
+} from "./save-decision";
 import { ApiError, timeoutError, unreachableError } from "../../api/errors";
 
 describe("rewards while the connection drops under an open scan screen", () => {
@@ -53,6 +59,52 @@ describe("which failed scan requests are saved on the phone", () => {
     ["redeem", "timeout", "unknown", false, "never"],
   ] as const)("%s that failed as %s (check: %s, cap waived: %s) is: %s", (action, failure, verdict, capOverride, expected) => {
     expect(offlineSaveDecision({ action, failure, verdict, capOverride })).toBe(expected);
+  });
+});
+
+describe("an employee whose offline scanning is off", () => {
+  it.each([
+    ["the phone is offline", { online: false, loadError: null }],
+    ["the customer load never reached the server", { online: true, loadError: unreachableError() }],
+    ["the customer load timed out", { online: true, loadError: timeoutError() }],
+  ] as const)("shows no offline screen when %s", (_name, input) => {
+    expect(opensOfflineScreen({ ...input, offlineAllowed: false })).toBe(false);
+    expect(opensOfflineScreen({ ...input, offlineAllowed: true })).toBe(true);
+  });
+
+  it.each([
+    ["stamp", "offline", undefined, "save"],
+    ["points", "offline", undefined, "save"],
+    ["stamp", "timeout", "unknown", "offer"],
+    ["points", "timeout", "unknown", "offer"],
+  ] as const)("saves nothing and offers no Save for later: %s that failed as %s (check: %s)", (action, failure, verdict, whenOn) => {
+    expect(offlineSaveDecision({ action, failure, verdict, offlineAllowed: true })).toBe(whenOn);
+    expect(offlineSaveDecision({ action, failure, verdict, offlineAllowed: false })).toBe("never");
+  });
+
+  it("treats a call that does not say as a shop with the setting on", () => {
+    expect(offlineSaveDecision({ action: "stamp", failure: "offline" })).toBe("save");
+    expect(opensOfflineScreen({ online: false, loadError: null })).toBe(true);
+  });
+
+  it.each([
+    ["nothing could be sent", unreachableError()],
+    ["no answer came in time", timeoutError()],
+  ])("says why the scan cannot go on when %s", (_name, error) => {
+    expect(scanLoadErrorKey(error, { offlineOff: true })).toBe("errors.offlineOff");
+  });
+
+  it.each([
+    ["the card is unknown", new ApiError("x", 404), "errors.cardNotRecognised"],
+    ["access was refused", new ApiError("x", 403, "ACCESS_DENIED"), "errors.accessDenied"],
+    ["the server failed", new ApiError("x", 500), "errors.loadFailed"],
+  ] as const)("keeps its usual error when %s", (_name, error, key) => {
+    expect(scanLoadErrorKey(error, { offlineOff: true })).toBe(key);
+  });
+
+  it("keeps the usual load error when offline scanning is allowed", () => {
+    expect(scanLoadErrorKey(unreachableError(), { offlineOff: false })).toBe("errors.loadFailed");
+    expect(scanLoadErrorKey(timeoutError(), { offlineOff: false })).toBe("errors.loadFailed");
   });
 });
 

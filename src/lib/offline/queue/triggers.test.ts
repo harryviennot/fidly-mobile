@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { actionsFor, performActions, type QueueAction, type QueueEffects } from "./triggers";
+import { actionsFor, performActions, shouldRetryLater, type QueueAction, type QueueEffects } from "./triggers";
 
 const online = { online: true, ready: true };
 const kinds = (actions: QueueAction[]) => actions.map((a) => a.kind);
@@ -38,6 +38,34 @@ describe("what the queue does when something happens", () => {
       { kind: "cancel_reminders" },
       { kind: "sync_task", hasWaiting: false },
     ]);
+  });
+});
+
+describe("when to try again by itself", () => {
+  it.each([
+    ["the last run left scans on a server problem", "retry_later"],
+    // The phone looks online but the server could not be reached (the API was down, or a captive portal): no reconnect event will come.
+    ["the last run could not reach the server", "offline"],
+  ] as const)("is while %s and the phone looks online", (_when, lastEnd) => {
+    expect(shouldRetryLater({ lastEnd, online: true, waiting: 2 })).toBe(true);
+  });
+
+  it.each([
+    [{ lastEnd: "retry_later", online: false, waiting: 2 }, "the phone is offline: reconnecting retriggers"],
+    [{ lastEnd: "offline", online: false, waiting: 2 }, "the phone says offline: reconnecting retriggers"],
+    [{ lastEnd: "scan_active", online: true, waiting: 2 }, "a scan screen closing retriggers"],
+    [{ lastEnd: "empty", online: true, waiting: 0 }, "nothing is waiting"],
+    [{ lastEnd: "signed_out", online: true, waiting: 2 }, "the queue's employee is gone"],
+    [{ lastEnd: null, online: true, waiting: 2 }, "no run has ended yet"],
+    [{ lastEnd: "retry_later", online: true, waiting: 0 }, "nothing is left to send"],
+    [{ lastEnd: "offline", online: true, waiting: 0 }, "nothing is left to send"],
+  ] as const)("is not needed when %j (%s)", (input) => {
+    expect(shouldRetryLater(input)).toBe(false);
+  });
+
+  it("keeps the tick doing nothing while the phone is offline", () => {
+    // The timer only runs while the rule holds, but a tick that fires after the connection dropped must not send.
+    expect(actionsFor({ kind: "retry_tick" }, { online: false, ready: true })).toEqual([]);
   });
 });
 

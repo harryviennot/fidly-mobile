@@ -128,7 +128,7 @@ Backend
 - AC4: Given a stamp already recorded with key K, when the same request comes back with K and a
   `scanned_at`, then it answers `replayed:true`, nothing more is written and no push is sent.
 - AC5: Given a weekly cap full for the week of `scanned_at` but empty this week, then
-  `EARNING_CAP_REACHED`; and the reverse case credits.
+  `EARNING_CAP_REACHED`. (The reverse case no longer credits: round 2, AC28.)
 - AC6: Given a double-stamp event that ended after `scanned_at` but before sending, then the scan
   gets the event; an event that started after `scanned_at` does not apply.
 - AC7: Given a scan without `scanned_at`, then behaviour is unchanged (atomic and legacy paths).
@@ -195,6 +195,115 @@ session key (a wrong move signs every employee out); token refresh from the back
 recreate in one migration, PostgREST ambiguity otherwise); `client_key` replay matching;
 earning caps; events; Activity times (live reads of `transactions`, no rollups since mig 217);
 release order: backend to prod first, then scanner 2.4.0 through the stores.
+
+## Round 2 (owner control and fairness)
+
+STATUS: APPROVED (2026-12-07, Harry: "ok for all your recommendations and decisions"; then the
+removed-staff choice and the per-employee switch). RELEASE ORDER: migrations 247 then 248 before
+the backend deploys (the cap window reads `received_at`, and a failed read lets scans through). Branches
+`feat/sta-611-round-2` (backend, scanner, stacked on round 1) and `feat/sta-611-offline-setting`
+(web). Migration 248. Ships with round 1 in scanner 2.4.0.
+
+### Decisions
+
+- Offline scanning becomes a business setting, on by default, the owner can switch it (Settings
+  is owner-only; admins don't reach it).
+  Settings explains the rules in plain lines (below). When it is off, phones stop offering it;
+  scans already saved still count; the server refuses late scans made after the switch-off.
+- Activity marks every late scan "made offline", with the time it arrived.
+- Removed or paused staff (Harry, 7 Dec, after the round 2 security review): when the owner
+  removes someone, the remove dialog asks with one ticked checkbox, "Count scans still on their
+  phone". Kept: their late scans count only if dated inside the time they were allowed to scan
+  (joined, not paused, not yet removed) and they arrive within 72 hours of the removal (security
+  re-check: the box is ticked by default, so this bounds a removed person's reach). Unticked, or the employee left by themselves: none count.
+  A paused employee's scans just wait on the phone and go through once unpaused (within 7 days).
+- Locations for late scans (after the security review): a current member's late scan follows the
+  live location rules, except a location closed or deleted since, which falls back to the shop's
+  only open location, else the member's only assigned one. A removed member's counted scan is
+  placed the same way and is never refused for location.
+- Earning limits: a late scan can't go over the limit of the day it was made, or of the day it
+  is sent (every role). Partial fit takes the smaller room. A late scan uses up both days: it is
+  counted in the day it was made and the day it arrived (`transactions.received_at`).
+- Phones load scannable locations for every shop the employee belongs to.
+- Per employee (Harry, 7 Dec): a switch per member on the Team page, owner-only, on by default.
+  Offline saving needs both the business switch and the member's switch on. Same timing rule as
+  the business switch: scans saved before it was turned off still count.
+- Rewards stay online only; the setting text says why. Offline rewards = STA-620, not built.
+
+### The rules a business reads (draft; final copy through stampeo-copywriting)
+
+1. With no connection, scans are saved on the employee's phone and sent automatically when it's back.
+2. A scan counts at the time it was made, and shows in Activity marked "made offline".
+3. The phone keeps unsent scans for 7 days and reminds the employee to reconnect.
+4. Rewards need a connection: without one, the phone can't check what the customer has.
+5. A paused employee's scans wait until you unpause them. When you remove someone, you choose
+   whether the scans still on their phone count.
+6. A scan made offline counts toward your earning limit both when it was made and when it arrives.
+7. If you turn offline scanning off, scans already saved on phones still count.
+8. You can also turn it off for one employee from the Team page.
+
+### Contract (all three apps)
+
+- Business object (dashboard GET and the scanner's memberships list): `settings.offline_scans_enabled`
+  (bool, absent = true) and `settings.offline_scans_off_since` (ISO or null). Both are platform keys:
+  the generic settings save can't write them, and a save that sends back what it read still works.
+- `PUT /businesses/{business_id}/offline-scanning` `{enabled}` → owner only → `{enabled, off_since}`.
+- `DELETE /memberships/{membership_id}?count_unsent_scans=true|false` (absent = false; self-leave
+  never counts).
+- Membership object (scanner memberships list and dashboard team list): `offline_scans_enabled`
+  (bool, default true) and `offline_scans_off_since` (ISO or null).
+- `PUT /memberships/{membership_id}/offline-scanning` `{enabled}` → owner only →
+  `{enabled, off_since}`. Late scan from a member switched off with `scanned_at >= off_since` →
+  422 `OFFLINE_SCANS_OFF` (same code as the business switch).
+- Late scan while the setting is off and `scanned_at >= off_since` → 422 `OFFLINE_SCANS_OFF`.
+- Activity rows: `offline: true` and `received_at` (ISO) on late scans; absent on live ones.
+
+### Acceptance criteria
+
+- AC24: Given offline scanning is off since T, when a late scan made at T+1 min arrives, then 422
+  `OFFLINE_SCANS_OFF` and nothing is written; a late scan made at T-1 min credits.
+- AC25: Given an owner turns the setting off then on, then `off_since` is set then cleared, and only
+  the owner can call the endpoint (an admin or a scanner gets 403); the generic settings save can't
+  change either key and still succeeds when it echoes them back.
+- AC26: Given a member removed at T with "count" ticked, when their late scan made at T-1 h arrives,
+  then it credits under their name with placement by the rule above; made at T+1 min, before they
+  joined, or while they were paused → 403, nothing written. Unticked or self-leave → every late scan
+  403. A paused member's late scan gets `MEMBER_PAUSED` and waits on the phone; after unpausing it
+  credits. A live scan from a removed or paused member is refused exactly as today.
+- AC27: Given a current member's late scan, then live location rules apply, except a location
+  closed since, which falls back as above; a removed member's counted scan is placed by the rule
+  and never refused for location; live scans keep today's rules.
+- AC28: Given a daily limit of 1, a customer stamped online today, and a late scan from yesterday
+  with yesterday empty, then `EARNING_CAP_REACHED`; with today empty and yesterday full, the same;
+  with both empty, it credits; a partial fit credits the smaller room.
+- AC29: Activity and a customer's history show "made offline" and the arrival time (viewer's time
+  zone) on late scans only.
+- AC30: Settings shows the switch and the rules to the owner, in en, fr, es, pl; turning it
+  off asks nothing, takes effect at once, and the rules text stays visible.
+- AC31: Given the setting is off for the shop or the employee, then the scanner offers no offline
+  screen and no "Save for later" (an error says offline scanning is off for them); saved scans still send; `OFFLINE_SCANS_OFF` → not added
+  with a reason. A cached setting is used offline.
+- AC32: Given the employee belongs to several shops, when memberships load online, then each
+  shop's scannable locations are cached (up to 20 shops).
+- AC33: Given the owner turns offline scanning off for one employee at T, then that employee's phone
+  stops offering it (the others keep it), their late scan made after T gets `OFFLINE_SCANS_OFF`,
+  one made before T credits; only the owner sees and can change the switch (admin 403); a removed
+  member's "count" never counts scans made after their own switch-off.
+
+### Edge cases
+
+- Turned off, then on again before a phone's scans arrive: they credit (the setting is on now).
+  Accepted: phones that knew it was off never saved any.
+- A removed employee kept with "count" changes the phone clock to inside their allowed time:
+  accepted risk within 7 days, by the owner's choice; the scans arrive marked "made offline" and
+  can be voided. Unticked closes it completely.
+- A member removed then re-added: the current membership decides, as today. A current member's
+  late scan dated before they joined → 422 `SCANNED_AT_INVALID`.
+- A current member whose location assignment changed before the scan was sent: refused like a live
+  scan ("not added"). Accepted: the alternative let unassigned staff skip location rules.
+- A removed member's credited scan whose answer was lost: the retry gets 403, not `replayed`, so the
+  phone shows "not added" for a scan that counted. Rare; accepted, noted in the PR.
+- Account deletion purges the removal history with the business; a deleted user's rows go with them.
 
 ## Docs decision
 

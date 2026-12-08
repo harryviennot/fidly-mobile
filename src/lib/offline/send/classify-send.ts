@@ -26,6 +26,7 @@ export type SendVerdict =
 const NOT_ADDED_BY_CODE: Record<string, NotAddedReason> = {
   SCAN_TOO_OLD: "too_old",
   SCANNED_AT_INVALID: "time_invalid",
+  OFFLINE_SCANS_OFF: "offline_off",
   EARNING_CAP_REACHED: "limit_reached",
   CLIENT_KEY_CONFLICT: "key_conflict",
   AMOUNT_REQUIRED: "program_changed",

@@ -21,6 +21,7 @@ import { UNLOCK_AMBER, UNLOCK_TINT, SUCCESS_GREEN } from "@/components/confirmat
 import { useOfflineQueue } from "@/contexts/offline-queue-context";
 import { useTheme } from "@/contexts/theme-context";
 import { useConnectivity } from "@/hooks/useConnectivity";
+import { useOfflineAllowed } from "@/hooks/useOfflineAllowed";
 import { stripCanOpen, stripState, type StripState } from "@/lib/offline/queue/strip-state";
 import { withOpacity } from "@/utils/colors";
 import { selectPluralForm } from "@/utils/plural";
@@ -38,6 +39,7 @@ export function OfflineStatusStrip() {
   const { theme } = useTheme();
   const { isOnline } = useConnectivity();
   const queue = useOfflineQueue();
+  const canSave = useOfflineAllowed();
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const state = useMemo(
@@ -48,8 +50,9 @@ export function OfflineStatusStrip() {
         notAdded: queue.notAdded.length,
         progress: queue.progress,
         sentFlash: queue.sentFlash,
+        canSave,
       }),
-    [isOnline, queue.waitingCount, queue.notAdded.length, queue.progress, queue.sentFlash],
+    [isOnline, queue.waitingCount, queue.notAdded.length, queue.progress, queue.sentFlash, canSave],
   );
 
   // The row keeps its last content while it folds away.

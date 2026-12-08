@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
 import { BackHandler } from "react-native";
-import { loadErrorKey } from "@/utils/apiErrors";
 import { Stack, useLocalSearchParams, router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { WarningCircle } from "phosphor-react-native";
@@ -17,8 +16,9 @@ import { PointsFlow } from "@/components/confirmation/PointsFlow";
 import { ScanLockProvider, useScanLock } from "@/contexts/scan-lock-context";
 import { useOfflineQueue, useScanScreenOpen } from "@/contexts/offline-queue-context";
 import { useConnectivity } from "@/hooks/useConnectivity";
+import { useOfflineAllowed } from "@/hooks/useOfflineAllowed";
 import { OfflineScanScreen } from "@/components/offline/OfflineScanScreen";
-import { opensOfflineScreen } from "@/lib/offline/save-decision";
+import { opensOfflineScreen, scanLoadErrorKey } from "@/lib/offline/save-decision";
 import type { Customer } from "@/types/api";
 
 /**
@@ -37,7 +37,9 @@ import type { Customer } from "@/types/api";
  *
  * With no connection, or when the customer load fails before the server answers
  * (unreachable or timed out), the offline scan screen takes over before any
- * error screen, and stays for this scan.
+ * error screen, and stays for this scan. An employee whose offline scanning is
+ * off (the shop's switch or their own) gets the error screen instead, saying why
+ * nothing can be saved.
  */
 export default function StampScreen() {
   // The provider wraps the screen so the flows below can publish "a request is
@@ -67,7 +69,9 @@ function ConfirmationRoute() {
   // Once this scan went offline it stays offline: a connection that comes back
   // mid-entry must not swap the screen under the employee's thumb.
   const [offlineLatched, setOfflineLatched] = useState(false);
-  const goesOffline = offlineQueue.enabled && opensOfflineScreen({ online: isOnline, loadError });
+  const offlineOn = useOfflineAllowed();
+  const goesOffline =
+    offlineQueue.enabled && opensOfflineScreen({ online: isOnline, loadError, offlineAllowed: offlineOn });
   useEffect(() => {
     if (goesOffline) setOfflineLatched(true);
   }, [goesOffline]);
@@ -80,8 +84,10 @@ function ConfirmationRoute() {
       return;
     }
     // No connection: there is no customer to load, and waiting on a timeout
-    // would only delay the offline screen.
-    if (offlineQueue.enabled && !isOnline) {
+    // would only delay the offline screen. With offline scanning off (the
+    // shop's switch or their own) there is no offline screen, so the load is
+    // tried and its error says why.
+    if (offlineQueue.enabled && offlineOn && !isOnline) {
       setLoading(false);
       return;
     }
@@ -95,11 +101,11 @@ function ConfirmationRoute() {
       // The backend's 404 detail is the English "Customer not found"; rendering
       // it put an English banner on a French screen. Map the code instead.
       setLoadError(err);
-      setError(t(loadErrorKey(err) as never));
+      setError(t(scanLoadErrorKey(err, { offlineOff: offlineQueue.enabled && !offlineOn }) as never));
     } finally {
       setLoading(false);
     }
-  }, [id, currentBusiness?.id, t, isOnline, offlineQueue.enabled]);
+  }, [id, currentBusiness?.id, t, isOnline, offlineQueue.enabled, offlineOn]);
 
   useEffect(() => {
     if (!offlineLatched) loadCustomer();

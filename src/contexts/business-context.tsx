@@ -8,12 +8,18 @@ import {
   type ReactNode,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { useAuth } from "./auth-context";
+import { getScannableLocations } from "../api/locations";
 import { getUserMemberships } from "../api/memberships";
-import { createSelectionOwner, isMembershipsResolved } from "./business-selection";
+import { createSelectionOwner, isMembershipsResolved, shouldRefreshMemberships } from "./business-selection";
+import { getIsOnline } from "@/hooks/useConnectivity";
 import { identityStore } from "@/lib/auth/native-identity";
-import { loadMemberships, type LoadFailure } from "@/lib/offline/identity/load-with-cache";
+import {
+  loadMemberships,
+  prefetchScannableLocations,
+  type LoadFailure,
+} from "@/lib/offline/identity/load-with-cache";
 import type { Business, Membership } from "../types/api";
 
 const SELECTED_BUSINESS_KEY = "selected_business_id";
@@ -82,6 +88,11 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   const [resolvedFor, setResolvedFor] = useState<string | null>(null);
   const [error, setError] = useState<LoadFailure | null>(null);
 
+  // When the shop list was last asked for, and when it last came from the
+  // server: coming back to the foreground reloads a stale one.
+  const lastAttemptAt = useRef<number | null>(null);
+  const lastLoadedAt = useRef<number | null>(null);
+
   // Latest values for the loader, which must not change identity with them.
   const latest = useRef({ userId, email, isOfflineSession });
   latest.current = { userId, email, isOfflineSession };
@@ -126,6 +137,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       setError(null);
     }
 
+    lastAttemptAt.current = Date.now();
     try {
       const result = await loadMemberships({
         userId,
@@ -140,6 +152,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         return;
       }
       const data = result.data;
+      if (result.source === "network") lastLoadedAt.current = Date.now();
       applyMemberships(data);
 
       // Try to restore previously selected business
@@ -148,11 +161,14 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         ? data.find((m) => m.business_id === storedBusinessId)
         : null;
 
+      let selectedId: string | null = null;
       if (storedMembership) {
+        selectedId = storedMembership.business_id;
         setCurrentMembership(storedMembership);
         setCurrentBusiness(storedMembership.business ?? null);
       } else if (data.length === 1) {
         // Auto-select if only one business
+        selectedId = data[0].business_id;
         setCurrentMembership(data[0]);
         setCurrentBusiness(data[0].business ?? null);
         if (data[0].business_id) {
@@ -163,6 +179,20 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         setCurrentBusiness(null);
         setCurrentMembership(null);
         await removeStoredBusinessId();
+      }
+
+      // The other shops' locations are remembered too (up to the prefetch's
+      // cap), so those shops scan offline later. The selected shop's are
+      // loaded by the location screen.
+      if (result.source === "network") {
+        void prefetchScannableLocations({
+          userId,
+          memberships: data,
+          except: selectedId,
+          fetch: getScannableLocations,
+          identity: identityStore,
+          canRecord: () => latest.current.userId === userId,
+        });
       }
     } catch {
       if (!silent) setError("other");
@@ -178,6 +208,24 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshMemberships();
   }, [refreshMemberships]);
+
+  // Coming back to the foreground reloads a stale shop list, quietly, so the
+  // owner's offline-scanning switches reach a phone that stayed open.
+  useEffect(() => {
+    if (Platform.OS === "web" || !userId) return;
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next !== "active") return;
+      const online = getIsOnline() && !latest.current.isOfflineSession;
+      const due = shouldRefreshMemberships({
+        now: Date.now(),
+        lastLoadedAt: lastLoadedAt.current,
+        lastAttemptAt: lastAttemptAt.current,
+        online,
+      });
+      if (due) void refreshMemberships({ silent: true });
+    });
+    return () => subscription.remove();
+  }, [userId, refreshMemberships]);
 
   // Leaving an offline session: reload the real list in the background.
   const wasOffline = useRef(isOfflineSession);

@@ -58,6 +58,7 @@
     "slowNetwork": "Red lenta, seguimos enviando.",
     "confirming": "Comprobando si se ha registrado.",
     "offline": "Ahora mismo no hay conexión. Puedes volver a intentarlo, nada se contará dos veces.",
+    "offlineOff": "Ahora mismo no hay conexión y el escaneo sin conexión está desactivado para ti en este comercio. Vuelve a escanear cuando se recupere la conexión.",
     "timedOut": "No se ha registrado nada. Vuelve a intentarlo."
   },
   "rewardsBadge_one": "1 recompensa por canjear",

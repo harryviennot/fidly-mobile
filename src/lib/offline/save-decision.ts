@@ -1,7 +1,8 @@
 import { NETWORK_UNREACHABLE, REQUEST_TIMEOUT } from "../../api/errors";
-import { errorCode } from "../../utils/apiErrors";
+import { errorCode, loadErrorKey } from "../../utils/apiErrors";
 import type { MutationFailure } from "../../utils/apiErrors";
 import type { ReconcileVerdict } from "../../utils/scanRecovery";
+import { isNetworkFailure } from "./identity/load-with-cache";
 import type { NewQueuedScan } from "./queue/types";
 
 /**
@@ -10,7 +11,8 @@ import type { NewQueuedScan } from "./queue/types";
  * - `save`: the request never left the phone, so the scan is saved at once.
  * - `offer`: it was sent, never answered, and the follow-up read failed too, so
  *   the screen offers "Save for later" (safe: the same key answers as a replay).
- * - `never`: the server answered, or we know what happened, or it is a redeem.
+ * - `never`: the server answered, or we know what happened, or it is a redeem,
+ *   or offline scanning is off for this employee.
  */
 export type OfflineSaveDecision = "save" | "offer" | "never";
 
@@ -21,10 +23,13 @@ export function offlineSaveDecision(input: {
   verdict?: ReconcileVerdict;
   /** The manager waived the earning limit for this scan, which nobody can do offline. */
   capOverride?: boolean;
+  /** Offline scanning is on for this employee, both owner switches (`offlineAllowed`). Absent means yes. */
+  offlineAllowed?: boolean;
 }): OfflineSaveDecision {
   // A reward is handed over only against the customer's live balance.
   if (input.action === "redeem") return "never";
   if (input.capOverride) return "never";
+  if (input.offlineAllowed === false) return "never";
   if (input.failure === "offline") return "save";
   if (input.failure === "timeout" && input.verdict === "unknown") return "offer";
   return "never";
@@ -41,12 +46,28 @@ export function rewardsGate(input: { online: boolean }): { canRedeem: boolean; s
 
 /**
  * Whether a scanned card opens the offline screen: the phone has no connection,
- * or loading the customer never reached the server or went unanswered.
+ * or loading the customer never reached the server or went unanswered, and the
+ * employee may scan offline (absent means they may).
  */
-export function opensOfflineScreen(input: { online: boolean; loadError: unknown }): boolean {
+export function opensOfflineScreen(input: {
+  online: boolean;
+  loadError: unknown;
+  offlineAllowed?: boolean;
+}): boolean {
+  if (input.offlineAllowed === false) return false;
   if (!input.online) return true;
   const code = input.loadError ? errorCode(input.loadError) : undefined;
   return code === NETWORK_UNREACHABLE || code === REQUEST_TIMEOUT;
+}
+
+/**
+ * The `stamp.errors` key for a customer load that failed. When offline scanning
+ * is off for this employee, a load that never reached the server says so and why;
+ * every other failure keeps its usual key.
+ */
+export function scanLoadErrorKey(error: unknown, scanning: { offlineOff: boolean }): string {
+  if (scanning.offlineOff && isNetworkFailure(error)) return "errors.offlineOff";
+  return loadErrorKey(error);
 }
 
 /** The request a flow just sent: what the queue needs to send it again later. */

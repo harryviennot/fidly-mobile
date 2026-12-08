@@ -5,7 +5,6 @@ import { CARD_X, CARD_Y, HOUR, MINUTE, NOW, createFakePhone, isoAt, newScan, ref
 import {
   SENT_FLASH_MS,
   createQueueController,
-  shouldRetryLater,
   type OfflineQueueState,
 } from "./queue-controller";
 import { serializeQueue } from "./queue-format";
@@ -252,23 +251,6 @@ describe("sending what is waiting", () => {
 
     expect(t.controller.getState().lastEnd).toBe("retry_later");
     expect(t.controller.getState().waiting[0].note).toBe("server");
-  });
-});
-
-describe("when to try again by itself", () => {
-  it("is while the last run left scans on a server problem and the phone is online", () => {
-    expect(shouldRetryLater({ lastEnd: "retry_later", online: true, waiting: 2 })).toBe(true);
-  });
-
-  it.each([
-    [{ lastEnd: "retry_later", online: false, waiting: 2 }, "the phone is offline: reconnecting retriggers"],
-    [{ lastEnd: "scan_active", online: true, waiting: 2 }, "a scan screen closing retriggers"],
-    [{ lastEnd: "offline", online: true, waiting: 2 }, "reconnecting retriggers"],
-    [{ lastEnd: "empty", online: true, waiting: 0 }, "nothing is waiting"],
-    [{ lastEnd: null, online: true, waiting: 2 }, "no run has ended yet"],
-    [{ lastEnd: "retry_later", online: true, waiting: 0 }, "nothing is left to send"],
-  ] as const)("is not needed when %j (%s)", (input) => {
-    expect(shouldRetryLater(input)).toBe(false);
   });
 });
 

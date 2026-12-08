@@ -1,13 +1,14 @@
 /**
  * Test doubles for the offline queue: a phone's storage (real encryption over
- * in-memory key and data stores), a clock-friendly scan builder, and an
- * `ApiError` factory. Used by the `*.test.ts` files here, never by app code.
+ * in-memory key and data stores), the remembered-identity store, a clock-friendly
+ * scan builder, and an `ApiError` factory. Used by the `*.test.ts` files here, never by app code.
  */
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { ApiError } from "../../api/errors";
 import { createEncryptedStore } from "../auth/encrypted-store";
+import { createIdentityStore, type IdentityStore } from "./identity/identity-store";
 import type { NewQueuedScan } from "./queue/types";
 
 /** Fixed "now" for tests: a Thursday noon in UTC. */
@@ -48,8 +49,28 @@ export function createFakePhone() {
       },
     },
     randomBytes: (n) => new Uint8Array(randomBytes(n)),
+    sha256: async (bytes) => new Uint8Array(createHash("sha256").update(bytes).digest()),
+    report: () => {},
   });
   return { storage, keyItems, dataItems, faults };
+}
+
+/** An employee-identity store over plain in-memory text, reading "now" as `NOW` unless given a clock. */
+export function fakeIdentityStore(now: () => number = () => NOW): IdentityStore {
+  const items = new Map<string, string>();
+  return createIdentityStore({
+    storage: {
+      getItem: async (key) => items.get(key) ?? null,
+      setItem: async (key, value) => {
+        items.set(key, value);
+      },
+      removeItem: async (key) => {
+        items.delete(key);
+      },
+    },
+    now,
+    report: () => {},
+  });
 }
 
 let sequence = 0;

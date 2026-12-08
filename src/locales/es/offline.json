@@ -39,12 +39,13 @@
   },
   "reason": {
     "too_old": "Más de 7 días",
-    "time_invalid": "La hora del teléfono estaba desajustada",
+    "time_invalid": "La hora del teléfono estaba desajustada, o el escaneo se hizo antes de que te unieras a este comercio",
     "card_not_found": "No es una tarjeta de este comercio",
     "limit_reached": "El cliente había llegado a su límite",
     "key_conflict": "Ya se usó para otro escaneo",
     "program_changed": "El comercio cambió entre sellos y puntos",
     "location_not_allowed": "No puedes escanear en este establecimiento",
+    "offline_off": "El escaneo sin conexión se desactivó para ti en este comercio",
     "rejected": "El servidor lo rechazó"
   },
   "note": {
