@@ -5,13 +5,15 @@
  * actions out; nothing about the rules lives in React.
  */
 
+import type { DrainEnd } from "../send/drain";
+
 export type QueueEvent =
   /** The employee has a real session and the queue has been read. */
   | { kind: "session_ready" }
   | { kind: "reconnect" }
   | { kind: "foreground" }
   | { kind: "background" }
-  /** The two-minute timer, running only while the last run left scans on a server problem. */
+  /** The two-minute timer, running only while `shouldRetryLater` holds. */
   | { kind: "retry_tick" }
   | { kind: "queue_changed"; waiting: number }
   | { kind: "queue_emptied" };
@@ -46,6 +48,17 @@ export function actionsFor(event: QueueEvent, context: TriggerContext): QueueAct
     case "queue_emptied":
       return [{ kind: "cancel_reminders" }, { kind: "sync_task", hasWaiting: false }];
   }
+}
+
+/**
+ * Whether the provider should keep a two-minute timer running that tries to send
+ * again: scans wait, the phone looks online, and the last run ended on a server
+ * problem or could not reach the server at all. In the second case no reconnect
+ * event is coming (the connection never dropped as far as the phone knows), so
+ * the timer is the only thing that retries.
+ */
+export function shouldRetryLater(input: { lastEnd: DrainEnd | null; online: boolean; waiting: number }): boolean {
+  return (input.lastEnd === "retry_later" || input.lastEnd === "offline") && input.online && input.waiting > 0;
 }
 
 export interface QueueEffects {
