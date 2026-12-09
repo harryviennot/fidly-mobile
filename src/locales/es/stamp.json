@@ -92,6 +92,7 @@
     "expiresIn_other": "Caduca en {{count}} días",
     "expired": "Caducada",
     "gift": "Regalo",
+    "birthday": "Cumpleaños",
     "redeem": "Canjear"
   },
   "levels": {

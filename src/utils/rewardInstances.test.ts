@@ -163,11 +163,15 @@ describe("groupBankedRewards", () => {
 });
 
 describe("heldRewardTag", () => {
-  // The backend publishes the origin on every held reward; only the one-time
-  // gift for reaching a level is called out, so the employee can tell it from
+  // The backend publishes the origin on every held reward; the gifts (a level
+  // gift, a birthday gift) are called out, so the employee can tell them from
   // the reward the customer earned on their card.
   test("a level gift is tagged as a gift", () => {
     expect(heldRewardTag(reward({ source: "level_gift" }))).toBe("heldRewards.gift");
+  });
+
+  test("a birthday gift is tagged as a birthday gift", () => {
+    expect(heldRewardTag(reward({ source: "birthday" }))).toBe("heldRewards.birthday");
   });
 
   test.each(["signup_bonus", "checkpoint", "points_redemption", "manual"] as const)(
