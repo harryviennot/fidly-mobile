@@ -1,0 +1,15 @@
+{
+  "paused": {
+    "manager": {
+      "title": "Votre essai gratuit est terminé",
+      "body": "Pour continuer à tamponner, choisissez un plan dans votre tableau de bord Stampeo, sur le web."
+    },
+    "scanner": {
+      "title": "Les tampons sont en pause",
+      "body": "{{business}} ne peut pas ajouter de tampons pour le moment. Demandez au propriétaire de réactiver le compte."
+    },
+    "checkAgain": "Vérifier à nouveau",
+    "checking": "Vérification…",
+    "switchBusiness": "Changer de commerce"
+  }
+}

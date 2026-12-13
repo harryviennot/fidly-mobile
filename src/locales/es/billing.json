@@ -1,0 +1,15 @@
+{
+  "paused": {
+    "manager": {
+      "title": "Tu prueba gratuita ha terminado",
+      "body": "Para seguir sellando, elige un plan en tu panel de Stampeo, en la web."
+    },
+    "scanner": {
+      "title": "Los sellos están en pausa",
+      "body": "{{business}} no puede añadir sellos por ahora. Pide al propietario que reactive la cuenta."
+    },
+    "checkAgain": "Comprobar de nuevo",
+    "checking": "Comprobando…",
+    "switchBusiness": "Cambiar de comercio"
+  }
+}

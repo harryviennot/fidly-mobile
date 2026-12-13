@@ -10,6 +10,8 @@ import { useTheme } from "@/contexts/theme-context";
 import { CustomerCardSkeleton } from "@/components/skeleton";
 import { ConfirmationScaffold } from "@/components/confirmation/ConfirmationScaffold";
 import { StatusScreen } from "@/components/confirmation/StatusScreen";
+import { BillingPausedScreen } from "@/components/billing/BillingPausedScreen";
+import { shouldShowBillingPaused } from "@/lib/billing/paused";
 import { StampFlow } from "@/components/confirmation/StampFlow";
 import { PointsFlow } from "@/components/confirmation/PointsFlow";
 import { ScanLockProvider, useScanLock } from "@/contexts/scan-lock-context";
@@ -111,6 +113,11 @@ function ConfirmationRoute() {
   // BackHandler above covers Android. Both are screen-level, so they are set
   // here rather than in the layout that has no idea a request is running.
   const lockNavigation = <Stack.Screen options={{ gestureEnabled: !locked }} />;
+
+  // Trial ended without a card, including one a scan just found out about.
+  if (shouldShowBillingPaused(currentBusiness)) {
+    return <BillingPausedScreen />;
+  }
 
   // Fatal load error (no customer to show).
   if (error && !customer) {

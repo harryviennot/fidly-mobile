@@ -1,0 +1,15 @@
+{
+  "paused": {
+    "manager": {
+      "title": "Bezpłatny okres próbny dobiegł końca",
+      "body": "Aby dalej dodawać pieczątki, wybierz plan w panelu Stampeo w przeglądarce."
+    },
+    "scanner": {
+      "title": "Dodawanie pieczątek jest wstrzymane",
+      "body": "Firma {{business}} nie może teraz dodawać pieczątek. Poproś właściciela o ponowne włączenie konta."
+    },
+    "checkAgain": "Sprawdź ponownie",
+    "checking": "Sprawdzanie…",
+    "switchBusiness": "Zmień firmę"
+  }
+}
