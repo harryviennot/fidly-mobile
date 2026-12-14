@@ -9,7 +9,8 @@
     "pending_few": "+{{count}} sellos",
     "pending_many": "+{{count}} sellos",
     "pending_other": "+{{count}} sellos",
-    "completesCard": "Con esto la tarjeta se completa"
+    "completesCard": "Con esto la tarjeta se completa",
+    "unlocksReward": "Desbloquea {{name}}"
   },
   "scanNext": "Escanear al siguiente cliente",
   "skipForNow": "Omitir por ahora",

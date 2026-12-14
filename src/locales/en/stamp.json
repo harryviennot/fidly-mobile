@@ -9,7 +9,8 @@
     "pending_few": "+{{count}} stamps",
     "pending_many": "+{{count}} stamps",
     "pending_other": "+{{count}} stamps",
-    "completesCard": "This completes the card"
+    "completesCard": "This completes the card",
+    "unlocksReward": "Unlocks {{name}}"
   },
   "scanNext": "Scan Next Customer",
   "skipForNow": "Skip for Now",

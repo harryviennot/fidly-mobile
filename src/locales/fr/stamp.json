@@ -9,7 +9,8 @@
     "pending_few": "+{{count}} tampons",
     "pending_many": "+{{count}} tampons",
     "pending_other": "+{{count}} tampons",
-    "completesCard": "La carte sera complète"
+    "completesCard": "La carte sera complète",
+    "unlocksReward": "Débloque {{name}}"
   },
   "scanNext": "Scanner le prochain client",
   "skipForNow": "Passer pour l'instant",
