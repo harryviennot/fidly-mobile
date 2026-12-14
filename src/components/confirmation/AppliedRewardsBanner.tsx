@@ -30,18 +30,12 @@ export function AppliedRewardsBanner({ view }: AppliedRewardsBannerProps) {
     >
       <Gift size={32} color="#fff" weight="fill" />
       <View style={styles.text}>
-        {view.kind === "one" ? (
-          <Text style={styles.title}>{t("applied.title", { name: view.name })}</Text>
-        ) : (
-          <>
-            <Text style={styles.title}>{t("applied.titleMany")}</Text>
-            {names.map((name, i) => (
-              <Text key={`${i}-${name}`} style={styles.name}>
-                {name}
-              </Text>
-            ))}
-          </>
-        )}
+        <Text style={styles.lead}>{t("applied.lead")}</Text>
+        {names.map((name, i) => (
+          <Text key={`${i}-${name}`} style={styles.name}>
+            {name}
+          </Text>
+        ))}
         <Text style={styles.note}>
           {t(view.kind === "one" ? "applied.note" : "applied.noteMany")}
         </Text>
@@ -64,7 +58,8 @@ const styles = StyleSheet.create({
   },
   // Takes the slack so a long reward name wraps beside the icon, not under it.
   text: { flex: 1, gap: 4 },
-  title: { fontSize: 22, fontWeight: "800", lineHeight: 27, color: "#fff" },
-  name: { fontSize: 19, fontWeight: "700", lineHeight: 24, color: "#fff" },
+  // The lead-in sits on its own line, so a reward name never breaks across it.
+  lead: { fontSize: 17, fontWeight: "700", lineHeight: 22, color: "#fff" },
+  name: { fontSize: 22, fontWeight: "800", lineHeight: 27, color: "#fff" },
   note: { marginTop: 2, fontSize: 15, fontWeight: "600", lineHeight: 20, color: "#fff" },
 });

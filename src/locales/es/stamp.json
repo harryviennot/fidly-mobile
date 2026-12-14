@@ -40,8 +40,7 @@
     "entitled": "¡Este cliente tiene derecho a su recompensa!"
   },
   "applied": {
-    "title": "Con esta compra: {{name}}",
-    "titleMany": "Con esta compra:",
+    "lead": "Con esta compra:",
     "note": "Ya consta como canjeada, no hace falta canjearla.",
     "noteMany": "Ya constan como canjeadas, no hace falta canjearlas."
   },

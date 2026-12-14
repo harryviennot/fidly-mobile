@@ -40,8 +40,7 @@
     "entitled": "This customer is entitled to their reward!"
   },
   "applied": {
-    "title": "This purchase comes with {{name}}",
-    "titleMany": "This purchase comes with:",
+    "lead": "With this purchase:",
     "note": "Already marked as used, no need to redeem it.",
     "noteMany": "Already marked as used, no need to redeem them."
   },

@@ -40,8 +40,7 @@
     "entitled": "Ten klient ma prawo do nagrody!"
   },
   "applied": {
-    "title": "Do tego zakupu: {{name}}",
-    "titleMany": "Do tego zakupu:",
+    "lead": "Do tego zakupu:",
     "note": "Nagroda jest już oznaczona jako odebrana, nie trzeba jej odbierać.",
     "noteMany": "Nagrody są już oznaczone jako odebrane, nie trzeba ich odbierać."
   },

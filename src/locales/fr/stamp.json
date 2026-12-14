@@ -40,10 +40,9 @@
     "entitled": "Ce client a droit à sa récompense !"
   },
   "applied": {
-    "title": "Avec cet achat : {{name}}",
-    "titleMany": "Avec cet achat :",
-    "note": "Déjà enregistrée comme utilisée sur sa carte.",
-    "noteMany": "Déjà enregistrées comme utilisées sur sa carte."
+    "lead": "Avec cet achat :",
+    "note": "Déjà enregistrée comme utilisée.",
+    "noteMany": "Déjà enregistrées comme utilisées."
   },
   "errors": {
     "noBusinessSelected": "Aucun commerce sélectionné",
