@@ -39,6 +39,12 @@
     "prompt": "Voulez-vous utiliser sa récompense maintenant ?",
     "entitled": "Ce client a droit à sa récompense !"
   },
+  "applied": {
+    "title": "À remettre maintenant : {{name}}",
+    "titleMany": "À remettre maintenant",
+    "note": "Déjà appliquée : ne l'utilisez pas une deuxième fois.",
+    "noteMany": "Déjà appliquées : ne les utilisez pas une deuxième fois."
+  },
   "errors": {
     "noBusinessSelected": "Aucun commerce sélectionné",
     "loadFailed": "Échec du chargement du client",

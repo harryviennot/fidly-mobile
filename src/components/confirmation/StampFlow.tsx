@@ -38,6 +38,7 @@ import { useTheme } from "@/contexts/theme-context";
 import { clampStampQuantity, maxStampQuantity } from "@/utils/stamps";
 import { stampScreenState } from "@/utils/stampScreen";
 import { partwayRewardReached, pendingLine } from "@/utils/stampRewards";
+import { appliedRewardsView } from "@/utils/appliedRewards";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";
 import { stampCardSize } from "@/components/levels/levels";
@@ -53,6 +54,7 @@ import { StampGrid } from "./StampGrid";
 import { StampStepper } from "./StampStepper";
 import { CapBlockedScreen } from "./CapBlockedScreen";
 import { CustomerHeader } from "./CustomerHeader";
+import { AppliedRewardsBanner } from "./AppliedRewardsBanner";
 import { AnimatedBalance } from "./AnimatedBalance";
 import { ACTION_ENTER, BODY_ENTER, DETAIL_ENTER, ICON_ENTER, SOFT_ENTER } from "./animations";
 import { SUCCESS_GREEN, SUCCESS_TINT, UNLOCK_AMBER, UNLOCK_TINT } from "./palette";
@@ -347,7 +349,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       } else {
         const added = result.delta ?? Math.max(0, result.stamps - currentStamps);
         const earned = result.stamps >= totalStamps || (result.rewards ?? 0) > rewards;
-        await celebrate(added, earned || movedUp);
+        // A reward the server redeemed on this scan is a reward beat: it has to be handed over now.
+        const applied = appliedRewardsView(result.applied_rewards).kind !== "none";
+        await celebrate(added, earned || movedUp || applied);
       }
       // Arm the one-time rating prompt. It is NOT shown here — it fires when the
       // employee next returns to the lobby, so it never interrupts scanning.
@@ -948,6 +952,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           : success.cap_applied
             ? t("cap.partialTitle")
             : t(`success.stampAdded_${plural(added)}`, { count: added });
+    // Rewards the server already redeemed on this scan: stays up as long as the
+    // screen does, the answer to a replayed request included.
+    const applied = appliedRewardsView(success.applied_rewards);
     // Reaching a level outranks the other titles; their detail lines still render.
     const { levelUp, celebrating, heading } = levelUps.forSuccess({
       result: success,
@@ -986,6 +993,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
               </Text>
             </Animated.View>
           </View>
+
+          <AppliedRewardsBanner view={applied} />
 
           <Animated.View entering={DETAIL_ENTER} style={styles.successHero}>
             {levelUp && <LevelUpNote levelUp={levelUp} current={customer.program?.level} />}

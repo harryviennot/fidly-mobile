@@ -39,6 +39,12 @@
     "prompt": "Would you like to redeem their reward now?",
     "entitled": "This customer is entitled to their reward!"
   },
+  "applied": {
+    "title": "Give {{name}} now",
+    "titleMany": "Give these now",
+    "note": "Already applied: don't redeem it again.",
+    "noteMany": "Already applied: don't redeem them again."
+  },
   "errors": {
     "noBusinessSelected": "No business selected",
     "loadFailed": "Failed to load customer",

@@ -39,6 +39,12 @@
     "prompt": "¿Quieres canjear su recompensa ahora?",
     "entitled": "¡Este cliente tiene derecho a su recompensa!"
   },
+  "applied": {
+    "title": "Entrega ahora: {{name}}",
+    "titleMany": "Entrega ahora",
+    "note": "Ya aplicada: no la canjees otra vez.",
+    "noteMany": "Ya aplicadas: no las canjees otra vez."
+  },
   "errors": {
     "noBusinessSelected": "Ningún comercio seleccionado",
     "loadFailed": "No se ha podido cargar el cliente",

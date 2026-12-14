@@ -39,6 +39,12 @@
     "prompt": "Odebrać nagrodę teraz?",
     "entitled": "Ten klient ma prawo do nagrody!"
   },
+  "applied": {
+    "title": "Wydaj teraz: {{name}}",
+    "titleMany": "Wydaj teraz",
+    "note": "Nagroda już zastosowana: nie odbieraj jej ponownie.",
+    "noteMany": "Nagrody już zastosowane: nie odbieraj ich ponownie."
+  },
   "errors": {
     "noBusinessSelected": "Nie wybrano firmy",
     "loadFailed": "Nie udało się wczytać klienta",

@@ -153,6 +153,15 @@ export interface Customer {
   pass_url?: string;
 }
 
+/** A partway reward the server redeemed during the scan (the owner set it to "use now"). */
+export interface AppliedReward {
+  /** The `customer_rewards` instance that was redeemed. */
+  id: string;
+  /** The ladder entry it came from. */
+  reward_id: string;
+  name: string;
+}
+
 export interface StampResponse {
   customer_id: string;
   name: string;
@@ -210,6 +219,11 @@ export interface StampResponse {
    */
   level_before?: LevelBrief | null;
   level_after?: LevelBrief | null;
+  /**
+   * Rewards the server already redeemed during this scan, to be handed over at
+   * the counter now. Empty or absent when none; absent on older backends.
+   */
+  applied_rewards?: AppliedReward[] | null;
 }
 
 // Server-built 3:2 card chip: a finished image plus its fill colour.
