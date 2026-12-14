@@ -40,10 +40,10 @@
     "entitled": "¡Este cliente tiene derecho a su recompensa!"
   },
   "applied": {
-    "title": "Entrega ahora: {{name}}",
-    "titleMany": "Entrega ahora",
-    "note": "Ya aplicada: no la canjees otra vez.",
-    "noteMany": "Ya aplicadas: no las canjees otra vez."
+    "title": "Con esta compra: {{name}}",
+    "titleMany": "Con esta compra:",
+    "note": "Ya consta como canjeada, no hace falta canjearla.",
+    "noteMany": "Ya constan como canjeadas, no hace falta canjearlas."
   },
   "errors": {
     "noBusinessSelected": "Ningún comercio seleccionado",

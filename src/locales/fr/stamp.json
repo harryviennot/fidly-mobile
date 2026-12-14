@@ -40,10 +40,10 @@
     "entitled": "Ce client a droit à sa récompense !"
   },
   "applied": {
-    "title": "À remettre maintenant : {{name}}",
-    "titleMany": "À remettre maintenant",
-    "note": "Déjà appliquée : ne l'utilisez pas une deuxième fois.",
-    "noteMany": "Déjà appliquées : ne les utilisez pas une deuxième fois."
+    "title": "Avec cet achat : {{name}}",
+    "titleMany": "Avec cet achat :",
+    "note": "Déjà enregistrée comme utilisée sur sa carte.",
+    "noteMany": "Déjà enregistrées comme utilisées sur sa carte."
   },
   "errors": {
     "noBusinessSelected": "Aucun commerce sélectionné",

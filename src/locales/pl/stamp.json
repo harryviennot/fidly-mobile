@@ -40,10 +40,10 @@
     "entitled": "Ten klient ma prawo do nagrody!"
   },
   "applied": {
-    "title": "Wydaj teraz: {{name}}",
-    "titleMany": "Wydaj teraz",
-    "note": "Nagroda już zastosowana: nie odbieraj jej ponownie.",
-    "noteMany": "Nagrody już zastosowane: nie odbieraj ich ponownie."
+    "title": "Do tego zakupu: {{name}}",
+    "titleMany": "Do tego zakupu:",
+    "note": "Nagroda jest już oznaczona jako odebrana, nie trzeba jej odbierać.",
+    "noteMany": "Nagrody są już oznaczone jako odebrane, nie trzeba ich odbierać."
   },
   "errors": {
     "noBusinessSelected": "Nie wybrano firmy",

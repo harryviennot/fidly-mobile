@@ -11,8 +11,8 @@ interface AppliedRewardsBannerProps {
 }
 
 /**
- * "Give it now": the server already redeemed these rewards during the scan, so
- * the employee hands them over at the counter and must not redeem them again.
+ * The rewards this purchase comes with: the server already redeemed them during
+ * the scan, so the employee hands them over and they are not redeemed again.
  * A solid slab in the reward colour, the loudest thing on the success screen.
  */
 export function AppliedRewardsBanner({ view }: AppliedRewardsBannerProps) {

@@ -40,10 +40,10 @@
     "entitled": "This customer is entitled to their reward!"
   },
   "applied": {
-    "title": "Give {{name}} now",
-    "titleMany": "Give these now",
-    "note": "Already applied: don't redeem it again.",
-    "noteMany": "Already applied: don't redeem them again."
+    "title": "This purchase comes with {{name}}",
+    "titleMany": "This purchase comes with:",
+    "note": "Already marked as used, no need to redeem it.",
+    "noteMany": "Already marked as used, no need to redeem them."
   },
   "errors": {
     "noBusinessSelected": "No business selected",
