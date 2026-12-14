@@ -37,6 +37,7 @@ import { useBillingGate } from "@/hooks/use-billing-gate";
 import { useTheme } from "@/contexts/theme-context";
 import { clampStampQuantity, maxStampQuantity } from "@/utils/stamps";
 import { stampScreenState } from "@/utils/stampScreen";
+import { partwayRewardReached, pendingLine } from "@/utils/stampRewards";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";
 import { stampCardSize } from "@/components/levels/levels";
@@ -175,6 +176,18 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // is the one double-credit the idempotency key cannot close.
   const inFlight = phase !== "idle";
   const hintKey = hintKeyForPhase(phase);
+  // What the one-line slot under the grid says: the in-flight hint, then the
+  // card completing, then a partway reward this scan reaches, then the quantity.
+  const line = pendingLine({
+    inFlight: hintKey !== null,
+    willCompleteCard,
+    partwayReward: partwayRewardReached({
+      rewards: customer.program?.rewards,
+      current: currentStamps,
+      quantity,
+      total: totalStamps,
+    }),
+  });
 
   // The route reads this to turn off the swipe-back gesture and swallow the
   // Android back button. Leaving mid-request and rescanning is what mints a
@@ -841,7 +854,12 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
         <AnimatedBalance from={from} to={to} style={styles.countBig} />
         <Text style={styles.countTotal}>/ {totalStamps}</Text>
       </View>
-      <StampGrid total={totalStamps} filled={to} popCount={popCount} />
+      <StampGrid
+        total={totalStamps}
+        filled={to}
+        popCount={popCount}
+        rewards={customer.program?.rewards}
+      />
     </>
   );
 
@@ -1163,14 +1181,27 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           zone is the one that absorbs slack. Centring the header as a whole
           used to float the customer block down the screen with the card. */}
       <View style={[styles.middle, !hasBankedRewards && styles.middleFill]}>
-          <StampGrid total={totalStamps} filled={currentStamps} pending={quantity} />
+          <StampGrid
+            total={totalStamps}
+            filled={currentStamps}
+            pending={quantity}
+            rewards={customer.program?.rewards}
+          />
           <View style={styles.pendingRow}>
             {/* Keyed so the line re-animates as the promise changes, and the
                 "completes the card" beat lands the moment it becomes true.
                 The in-flight hint borrows this same fixed-height slot, so a
                 slow network moves nothing on the screen. */}
             <Animated.Text
-              key={hintKey ?? (willCompleteCard ? "complete" : `pending-${quantity}`)}
+              key={
+                line.kind === "inFlight"
+                  ? hintKey
+                  : line.kind === "completes"
+                    ? "complete"
+                    : line.kind === "partway"
+                      ? `partway-${line.name}`
+                      : `pending-${quantity}`
+              }
               entering={FadeIn.duration(160)}
               // The slot is a fixed 26pt so nothing shifts. The hint lines are
               // twice the length of the quantity line they replace, so at a
@@ -1178,18 +1209,20 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
               // card above and the notices below. One line, ellipsised.
               numberOfLines={1}
               style={
-                hintKey
+                line.kind === "inFlight"
                   ? styles.hintText
-                  : willCompleteCard
+                  : line.kind === "completes" || line.kind === "partway"
                     ? styles.completeText
                     : styles.pendingText
               }
             >
-              {hintKey
+              {line.kind === "inFlight"
                 ? t(hintKey as never)
-                : willCompleteCard
+                : line.kind === "completes"
                   ? t("quantity.completesCard")
-                  : t(`quantity.pending_${plural(quantity)}`, { count: quantity })}
+                  : line.kind === "partway"
+                    ? t("quantity.unlocksReward", { name: line.name })
+                    : t(`quantity.pending_${plural(quantity)}`, { count: quantity })}
             </Animated.Text>
           </View>
           {capOverride && (

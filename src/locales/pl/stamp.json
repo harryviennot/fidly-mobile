@@ -9,7 +9,8 @@
     "pending_few": "+{{count}} pieczątki",
     "pending_many": "+{{count}} pieczątek",
     "pending_other": "+{{count}} pieczątki",
-    "completesCard": "To zapełni kartę"
+    "completesCard": "To zapełni kartę",
+    "unlocksReward": "Nagroda: {{name}}"
   },
   "scanNext": "Skanuj następnego klienta",
   "skipForNow": "Pomiń na razie",
