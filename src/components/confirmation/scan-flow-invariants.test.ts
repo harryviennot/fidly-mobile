@@ -18,6 +18,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { blockAfter, sliceBetween } from "../../test-utils/sourceGuards";
 
 const HERE = import.meta.dir;
 const ROUTE = join(HERE, "../../app/(protected)/stamp/[id].tsx");
@@ -34,28 +35,6 @@ const SOURCES: Record<string, string> = {
 };
 
 /**
- * The `{ ... }` block that follows a marker, brace-matched.
- *
- * Throws when the marker is absent, which is itself the guard: deleting the
- * branch fails the test rather than vacuously passing it.
- */
-function blockAfter(source: string, marker: string): string {
-  const start = source.indexOf(marker);
-  if (start === -1) throw new Error(`"${marker}" is not in the source any more`);
-  const open = source.indexOf("{", start);
-  if (open === -1) throw new Error(`no block after "${marker}"`);
-  let depth = 0;
-  for (let i = open; i < source.length; i += 1) {
-    if (source[i] === "{") depth += 1;
-    else if (source[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return source.slice(open, i + 1);
-    }
-  }
-  throw new Error(`unterminated block after "${marker}"`);
-}
-
-/**
  * One statement, from a marker to the `;` that ends it.
  *
  * For the things that are not brace blocks: a ternary assigned to a const, a
@@ -68,15 +47,6 @@ function statementAfter(source: string, marker: string): string {
   const end = source.indexOf(";", start);
   if (end === -1) throw new Error(`unterminated statement after "${marker}"`);
   return source.slice(start, end + 1);
-}
-
-/** Everything between two markers, for a region that is neither. */
-function sliceBetween(source: string, from: string, to: string): string {
-  const start = source.indexOf(from);
-  if (start === -1) throw new Error(`"${from}" is not in the source any more`);
-  const end = source.indexOf(to, start);
-  if (end === -1) throw new Error(`"${to}" does not follow "${from}"`);
-  return source.slice(start, end + to.length);
 }
 
 /** The opening JSX tag containing `marker`, e.g. a style name. */

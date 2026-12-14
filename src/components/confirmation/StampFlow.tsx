@@ -24,6 +24,7 @@ import {
   reconciledResponse,
   recoveryErrorKey,
   type ReconcileTarget,
+  type StampReconcileTarget,
   type RetryTarget,
   type ScanPhase,
 } from "@/utils/scanRecovery";
@@ -38,7 +39,7 @@ import { useTheme } from "@/contexts/theme-context";
 import { clampStampQuantity, maxStampQuantity } from "@/utils/stamps";
 import { stampScreenState } from "@/utils/stampScreen";
 import { partwayRewardReached, pendingLine } from "@/utils/stampRewards";
-import { appliedAcrossScan, appliedRewardsView } from "@/utils/appliedRewards";
+import { appliedRewardsView, withAppliedAcrossScan } from "@/utils/rewards/appliedRewards";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";
 import { stampCardSize } from "@/components/levels/levels";
@@ -294,7 +295,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       quantity,
       capOverride: override,
     });
-    const before: ReconcileTarget = {
+    const before: StampReconcileTarget = {
       action: "stamp",
       stamps: currentStamps,
       rewards,
@@ -350,8 +351,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
         const added = result.delta ?? Math.max(0, result.stamps - currentStamps);
         const earned = result.stamps >= totalStamps || (result.rewards ?? 0) > rewards;
         // A reward the server redeemed on this scan is a reward beat: it has to be handed over now.
-        const applied = appliedRewardsView(result.applied_rewards).kind !== "none";
-        await celebrate(added, earned || movedUp || applied);
+        const handedOver = appliedRewardsView(result.applied_rewards).kind !== "none";
+        await celebrate(added, earned || movedUp || handedOver);
       }
       // Arm the one-time rating prompt. It is NOT shown here — it fires when the
       // employee next returns to the lobby, so it never interrupts scanning.
@@ -373,7 +374,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
    */
   async function handleAddFailure(
     err: unknown,
-    before: ReconcileTarget,
+    before: StampReconcileTarget,
     fingerprint: string
   ) {
     const failure = classifyMutationFailure(err);
@@ -387,20 +388,13 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
         setCustomer(fresh);
         // The answer was lost, so a "use now" reward the scan applied is read
         // off the card: it still has to be handed over.
-        setSuccess({
-          ...reconciledResponse(fresh),
-          applied_rewards:
-            before.action === "stamp"
-              ? appliedAcrossScan({
-                  from: before.stamps,
-                  to: fresh.stamps,
-                  beforeTotal: totalStamps,
-                  afterTotal: stampCardSize(fresh, design?.total_stamps),
-                  rewards: fresh.program?.rewards,
-                  held: fresh.program?.banked_rewards,
-                })
-              : [],
-        });
+        setSuccess(
+          withAppliedAcrossScan(reconciledResponse(fresh), fresh, {
+            from: before.stamps,
+            beforeTotal: totalStamps,
+            afterTotal: stampCardSize(fresh, design?.total_stamps),
+          })
+        );
         setAlreadyCounted(true);
         await acknowledge();
         markScanCompleted();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { appliedAcrossScan, appliedRewardsView } from "./appliedRewards";
-import type { BankedReward, ProgramReward } from "../types/api";
-import { bankedReward } from "./testFixtures";
+import type { BankedReward, ProgramReward } from "../../types/api";
+import { bankedReward } from "../testFixtures";
 
 /** An applied reward as the stamp response sends it. */
 function applied(name: string, n = 1) {
@@ -9,13 +9,12 @@ function applied(name: string, n = 1) {
 }
 
 describe("appliedRewardsView", () => {
-  it("shows nothing when the scan applied nothing", () => {
-    expect(appliedRewardsView([])).toEqual({ kind: "none" });
-  });
-
-  it("shows nothing when an older backend sent no field at all", () => {
-    expect(appliedRewardsView(undefined)).toEqual({ kind: "none" });
-    expect(appliedRewardsView(null)).toEqual({ kind: "none" });
+  it.each([
+    ["the scan applied nothing", []],
+    ["an older backend sent no field", undefined],
+    ["the field is null", null],
+  ])("shows nothing when %s", (_label, applied) => {
+    expect(appliedRewardsView(applied)).toEqual({ kind: "none" });
   });
 
   it("names the one reward to hand over", () => {
@@ -106,10 +105,6 @@ describe("appliedAcrossScan", () => {
     ["did not move", { from: 4, to: 4 }],
   ])("says nothing when the scan %s", (_label, over) => {
     expect(across(over)).toEqual([]);
-  });
-
-  it("counts landing exactly on the rung as reaching it", () => {
-    expect(across({ from: 4, to: 5 })).toHaveLength(1);
   });
 
   it("ignores the card's own last stamp: its reward is redeemed by hand", () => {

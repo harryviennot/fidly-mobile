@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import { Gift } from "phosphor-react-native";
-import type { AppliedRewardsView } from "@/utils/appliedRewards";
+import type { AppliedRewardsView } from "@/utils/rewards/appliedRewards";
 import { BODY_ENTER } from "./animations";
 import { UNLOCK_AMBER } from "./palette";
 

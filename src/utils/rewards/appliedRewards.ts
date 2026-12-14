@@ -3,7 +3,7 @@
  * scan ("use now" rewards): nothing, the one to hand over, or the list.
  */
 
-import type { AppliedReward, BankedReward, ProgramReward } from "../types/api";
+import type { AppliedReward, BankedReward, Customer, ProgramReward, StampResponse } from "../../types/api";
 
 export type AppliedRewardsView =
   | { kind: "none" }
@@ -35,7 +35,8 @@ interface AcrossScanInput {
  * The "use now" rewards a scan applied, read off the card when the scan's own
  * answer was lost: every partway "now" entry the stamps moved across that the
  * customer does not hold (a held one means its redemption failed, and the held
- * list shows it). `id` is the ladder id, which is all the banner needs.
+ * list shows it). No instance id is known here, so `id` repeats the ladder id;
+ * only `name` is read.
  *
  * Anything it cannot place on one card (stamps that went backwards, a card that
  * changed size, a held list it was not sent) names nothing.
@@ -61,4 +62,25 @@ export function appliedAcrossScan({
     )
     .sort((a, b) => a.threshold - b.threshold)
     .map((rung) => ({ id: rung.id, reward_id: rung.id, name: rung.name }));
+}
+
+/**
+ * A reconciled stamp success plus the "use now" rewards the scan applied, read
+ * off the re-read customer: `card` holds the stamps before the scan and the
+ * card's size before and after it.
+ */
+export function withAppliedAcrossScan(
+  response: StampResponse,
+  fresh: Customer,
+  card: { from: number; beforeTotal: number; afterTotal: number }
+): StampResponse {
+  return {
+    ...response,
+    applied_rewards: appliedAcrossScan({
+      ...card,
+      to: fresh.stamps,
+      rewards: fresh.program?.rewards,
+      held: fresh.program?.banked_rewards,
+    }),
+  };
 }

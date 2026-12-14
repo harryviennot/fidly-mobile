@@ -6,11 +6,7 @@ export interface ProgramReward {
   name: string;
   /** True when primary_value already reached this threshold. */
   reached: boolean;
-  /**
-   * What the scan that reaches a stamp-ladder entry does with it: "now" redeems
-   * it on the spot, "days" and "keep" bank it. Absent means "keep" (and on older
-   * backends).
-   */
+  /** "now" redeems it on the scan that reaches it; absent means "keep". */
   use?: "now" | "days" | "keep";
   /** Days a "days" reward stays valid. */
   expires_days?: number | null;
@@ -163,10 +159,10 @@ export interface Customer {
 
 /** A partway reward the server redeemed during the scan (the owner set it to "use now"). */
 export interface AppliedReward {
-  /** The `customer_rewards` instance that was redeemed. */
+  /** The redeemed `customer_rewards` id, or the ladder id when rebuilt from the card after a lost answer. */
   id: string;
   /** The ladder entry it came from. */
-  reward_id: string;
+  reward_id: string | null;
   name: string;
 }
 
