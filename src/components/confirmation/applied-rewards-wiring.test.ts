@@ -81,6 +81,28 @@ describe("the give-it-now confirmation", () => {
   });
 });
 
+describe("a scan that timed out and then turned out to have landed", () => {
+  // No response to read, so the confirmation is rebuilt from the re-read card.
+  const addFailure = blockAfter(STAMP_FLOW, "async function handleAddFailure");
+  const credited = blockAfter(addFailure, 'if (verdict === "credited" && fresh) {');
+
+  test("fills applied_rewards from the card the scan moved across", () => {
+    expect(credited).toContain("appliedAcrossScan(");
+    expect(credited).toContain("applied_rewards");
+  });
+
+  test("still builds the rest of the success from the fresh snapshot", () => {
+    expect(credited).toContain("reconciledResponse(fresh)");
+  });
+
+  test("hands the helper the pre-scan stamps and the card size on both sides of the scan", () => {
+    const call = callArguments(credited, "appliedAcrossScan").join("");
+    expect(call).toContain("before.stamps");
+    expect(call).toContain("beforeTotal");
+    expect(call).toContain("afterTotal");
+  });
+});
+
 describe("the success screen never leaves on its own", () => {
   // There is no auto-dismiss, and a confirmation that says "hand it over now"
   // must not get one: the only way off is a press the employee makes.
