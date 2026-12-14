@@ -6,6 +6,14 @@ export interface ProgramReward {
   name: string;
   /** True when primary_value already reached this threshold. */
   reached: boolean;
+  /**
+   * What the scan that reaches a stamp-ladder entry does with it: "now" redeems
+   * it on the spot, "days" and "keep" bank it. Absent means "keep" (and on older
+   * backends).
+   */
+  use?: "now" | "days" | "keep";
+  /** Days a "days" reward stays valid. */
+  expires_days?: number | null;
 }
 
 /** A loyalty level as the scan response names it (backend `_brief`). */

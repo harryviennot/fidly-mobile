@@ -38,7 +38,7 @@ import { useTheme } from "@/contexts/theme-context";
 import { clampStampQuantity, maxStampQuantity } from "@/utils/stamps";
 import { stampScreenState } from "@/utils/stampScreen";
 import { partwayRewardReached, pendingLine } from "@/utils/stampRewards";
-import { appliedRewardsView } from "@/utils/appliedRewards";
+import { appliedAcrossScan, appliedRewardsView } from "@/utils/appliedRewards";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";
 import { stampCardSize } from "@/components/levels/levels";
@@ -385,7 +385,22 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       if (verdict === "credited" && fresh) {
         clientKeys.current = releaseClientKey(clientKeys.current, fingerprint);
         setCustomer(fresh);
-        setSuccess(reconciledResponse(fresh));
+        // The answer was lost, so a "use now" reward the scan applied is read
+        // off the card: it still has to be handed over.
+        setSuccess({
+          ...reconciledResponse(fresh),
+          applied_rewards:
+            before.action === "stamp"
+              ? appliedAcrossScan({
+                  from: before.stamps,
+                  to: fresh.stamps,
+                  beforeTotal: totalStamps,
+                  afterTotal: stampCardSize(fresh, design?.total_stamps),
+                  rewards: fresh.program?.rewards,
+                  held: fresh.program?.banked_rewards,
+                })
+              : [],
+        });
         setAlreadyCounted(true);
         await acknowledge();
         markScanCompleted();
