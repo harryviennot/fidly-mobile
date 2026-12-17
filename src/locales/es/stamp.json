@@ -26,6 +26,8 @@
     "collectAgain": "¡Ya puede empezar a juntar sellos otra vez!",
     "rewardBanked": "¡Recompensa guardada!",
     "rewardBankedFor": "{{name}} ha completado su tarjeta. La recompensa queda guardada y su tarjeta sigue activa.",
+    "savedFor": "Guardada para su próxima visita:",
+    "savedForMany": "Guardadas para su próxima visita:",
     "rewardsWaiting_one": "1 recompensa pendiente de canjear.",
     "rewardsWaiting_few": "{{count}} recompensas pendientes de canjear.",
     "rewardsWaiting_many": "{{count}} recompensas pendientes de canjear.",

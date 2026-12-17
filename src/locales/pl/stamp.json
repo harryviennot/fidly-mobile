@@ -26,6 +26,8 @@
     "collectAgain": "Może znów zbierać pieczątki!",
     "rewardBanked": "Nagroda zapisana!",
     "rewardBankedFor": "Karta klienta {{name}} jest pełna. Nagroda została zapisana, a karta zbiera dalej.",
+    "savedFor": "Zapisana na następną wizytę:",
+    "savedForMany": "Zapisane na następną wizytę:",
     "rewardsWaiting_one": "1 nagroda czeka na odebranie.",
     "rewardsWaiting_few": "{{count}} nagrody czekają na odebranie.",
     "rewardsWaiting_many": "{{count}} nagród czeka na odebranie.",

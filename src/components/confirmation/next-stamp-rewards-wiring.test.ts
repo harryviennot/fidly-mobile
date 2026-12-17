@@ -76,6 +76,35 @@ describe("Save it for next time", () => {
   });
 });
 
+describe("the stamp success screen after a saved reward", () => {
+  test("remembers on the scan that the reward was saved, so the answer cannot undo it", () => {
+    const handleAddStamp = blockAfter(STAMP_FLOW, "async function handleAddStamp");
+    expect(handleAddStamp).toContain("setKeptOnScan(keepRewards)");
+  });
+
+  test("offers no redeem button after a saved reward, only the way to the next customer", () => {
+    expect(STAMP_SUCCESS).toMatch(/const offersRedeem = earnedReward && !keptOnScan/);
+    expect(STAMP_SUCCESS).toMatch(/\{offersRedeem \? \(/);
+    // The "redeem now?" prompt belongs to the same condition.
+    expect(STAMP_SUCCESS).toMatch(/\{completed && offersRedeem && </);
+  });
+
+  test("says the card was completed only for the scan that completed it", () => {
+    expect(STAMP_SUCCESS).toMatch(/const rolledOver = banked\.kind === "completed"/);
+    expect(STAMP_SUCCESS).toMatch(
+      /\{rolledOver && \(\s*<Text[^>]*>\s*\{t\("success\.rewardBankedFor"/
+    );
+  });
+
+  test("names a saved partway reward in its own note, and only reads strings the catalog has", () => {
+    expect(STAMP_SUCCESS).toMatch(/savedPartway/);
+    const catalog = JSON.parse(readFileSync(join(HERE, "../../locales/en/stamp.json"), "utf8"));
+    const used = [...STAMP_SUCCESS.matchAll(/"success\.(savedFor\w*)"/g)].map((m) => m[1]);
+    expect(used).toEqual(expect.arrayContaining(["savedFor", "savedForMany"]));
+    for (const key of used) expect(catalog.success).toHaveProperty(key);
+  });
+});
+
 describe("the notice component", () => {
   test("only reads strings the catalog has, for the save, the saved state and the undo", () => {
     const catalog = JSON.parse(readFileSync(join(HERE, "../../locales/en/stamp.json"), "utf8"));

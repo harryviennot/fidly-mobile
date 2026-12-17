@@ -26,6 +26,8 @@
     "collectAgain": "They can start collecting stamps again!",
     "rewardBanked": "Reward saved!",
     "rewardBankedFor": "{{name}} completed their card. The reward is saved and their card keeps going.",
+    "savedFor": "Saved for their next visit:",
+    "savedForMany": "Saved for their next visit:",
     "rewardsWaiting_one": "1 reward waiting to be redeemed.",
     "rewardsWaiting_few": "{{count}} rewards waiting to be redeemed.",
     "rewardsWaiting_many": "{{count}} rewards waiting to be redeemed.",

@@ -40,6 +40,7 @@ import { clampStampQuantity, maxStampQuantity } from "@/utils/stamps";
 import { stampScreenState } from "@/utils/stampScreen";
 import { partwayRewardReached, pendingLine } from "@/utils/stampRewards";
 import { appliedRewardsView, withAppliedAcrossScan } from "@/utils/rewards/appliedRewards";
+import { bankedOnScan } from "@/utils/rewards/bankedOnScan";
 import { nextStampRewardsView } from "@/utils/rewards/nextStampRewards";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";
@@ -122,6 +123,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // count-up + the stagger on the dots that were just added.
   const [preStampRewards, setPreStampRewards] = useState(0);
   const [preStampStamps, setPreStampStamps] = useState(0);
+  // The last stamp request asked to save its rewards for next time.
+  const [keptOnScan, setKeptOnScan] = useState(false);
   // Manager decided to push this customer past their earning limit. Lives for
   // one scan; the request carries it and the server re-checks the role.
   const [capOverride, setCapOverride] = useState(false);
@@ -327,6 +330,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       setAlreadyCounted(false);
       setPreStampRewards(rewards);
       setPreStampStamps(currentStamps);
+      setKeptOnScan(keepRewards);
       // Minted INSIDE the try. randomUUID is missing on older web builds and
       // throws when it is; out here that throw escaped the press handler and
       // the button did nothing at all, with no spinner and no banner.
@@ -837,6 +841,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           textAlign: "center",
           lineHeight: 24,
         },
+        // A reward name inside the note: the one thing the employee reads.
+        savedName: { fontSize: 18, fontWeight: "700", color: theme.text },
         successActions: { width: "100%", gap: 2 },
         rewardPrompt: {
           fontSize: 16,
@@ -962,17 +968,34 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // only the icon, title and the actions differ.
   if (success && !redeemSuccess) {
     const added = success.delta ?? Math.max(0, success.stamps - preStampStamps);
-    const rolledOver = success.stamps < totalStamps && (success.rewards ?? 0) > preStampRewards;
+    const banked = bankedOnScan({
+      stampsBefore: preStampStamps,
+      rewardsBefore: preStampRewards,
+      stampsAfter: success.stamps,
+      rewardsAfter: success.rewards ?? 0,
+      added,
+      total: totalStamps,
+      ladder: customer.program?.rewards,
+    });
+    // The scan completed a stacking card: the counter restarted with the card's
+    // own reward saved. A partway reward saved on the way is a different line.
+    const rolledOver = banked.kind === "completed" && success.stamps < totalStamps;
+    const savedPartway = banked.kind === "partway";
     const completed = success.stamps >= totalStamps;
-    const earnedReward = rolledOver || completed;
-    // After a rollover the counter restarted, so the count-up runs from 0 in the
-    // fresh cycle instead of dropping from the old (higher) number.
-    const countFrom = rolledOver ? 0 : preStampStamps;
+    const earnedReward = rolledOver || savedPartway || completed;
+    // Redeeming right after the employee chose to save the reward would undo it.
+    const offersRedeem = earnedReward && !keptOnScan;
+    // After a restart the counter runs up from 0 in the fresh cycle instead of
+    // dropping from the old (higher) number, whether the reward was saved or handed over.
+    const restarted =
+      success.stamps < totalStamps &&
+      (success.stamps < preStampStamps || preStampStamps + added >= totalStamps);
+    const countFrom = restarted ? 0 : preStampStamps;
     // A confirmed-after-the-fact success says so, and says it once. The values
     // below it are the fresh ones, so the employee still reads the real card.
     const title = alreadyCounted
       ? t("success.alreadyCounted")
-      : rolledOver
+      : rolledOver || savedPartway
         ? t("success.rewardBanked")
         : completed
           ? t("success.cardComplete")
@@ -1033,6 +1056,17 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
                 {rewardsWaitingText(success.rewards ?? 0)}
               </Text>
             )}
+            {savedPartway && banked.names.length > 0 && (
+              <Text style={styles.successNote}>
+                {t(banked.names.length > 1 ? "success.savedForMany" : "success.savedFor")}
+                {banked.names.map((name, i) => (
+                  <Text key={`${i}-${name}`} style={styles.savedName}>
+                    {"\n"}
+                    {name}
+                  </Text>
+                ))}
+              </Text>
+            )}
             {completed && <Text style={styles.successNote}>{t("success.cardFull")}</Text>}
             {success.cap_applied && (
               <Text style={styles.capNote}>
@@ -1051,8 +1085,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           )}
 
           <Animated.View entering={ACTION_ENTER} style={styles.successActions}>
-            {completed && <Text style={styles.rewardPrompt}>{t("reward.prompt")}</Text>}
-            {earnedReward ? (
+            {completed && offersRedeem && <Text style={styles.rewardPrompt}>{t("reward.prompt")}</Text>}
+            {offersRedeem ? (
               <>
                 {renderRedeemButton()}
                 {/* Locked while the redemption is in flight, and dimmed to say

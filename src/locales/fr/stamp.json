@@ -26,6 +26,8 @@
     "collectAgain": "Il/Elle peut recommencer à collecter des tampons !",
     "rewardBanked": "Récompense mise de côté !",
     "rewardBankedFor": "{{name}} a complété sa carte. La récompense est mise de côté et sa carte continue.",
+    "savedFor": "Mise de côté pour sa prochaine visite :",
+    "savedForMany": "Mises de côté pour sa prochaine visite :",
     "rewardsWaiting_one": "1 récompense à utiliser.",
     "rewardsWaiting_few": "{{count}} récompenses à utiliser.",
     "rewardsWaiting_many": "{{count}} récompenses à utiliser.",
