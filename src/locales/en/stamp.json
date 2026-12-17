@@ -44,6 +44,14 @@
     "note": "Already marked as used, no need to redeem it.",
     "noteMany": "Already marked as used, no need to redeem them."
   },
+  "nextRewards": {
+    "lead": "This visit comes with:",
+    "save": "Save it for next time",
+    "saveMany": "Save them for next time",
+    "saved": "Saved for next time:",
+    "savedMany": "Saved for next time:",
+    "undo": "Undo"
+  },
   "errors": {
     "noBusinessSelected": "No business selected",
     "loadFailed": "Failed to load customer",

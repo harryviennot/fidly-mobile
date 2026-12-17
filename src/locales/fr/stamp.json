@@ -44,6 +44,14 @@
     "note": "Déjà enregistrée comme utilisée.",
     "noteMany": "Déjà enregistrées comme utilisées."
   },
+  "nextRewards": {
+    "lead": "Cette visite donne droit à :",
+    "save": "La mettre de côté pour la prochaine fois",
+    "saveMany": "Les mettre de côté pour la prochaine fois",
+    "saved": "Mise de côté pour la prochaine fois :",
+    "savedMany": "Mises de côté pour la prochaine fois :",
+    "undo": "Annuler"
+  },
   "errors": {
     "noBusinessSelected": "Aucun commerce sélectionné",
     "loadFailed": "Échec du chargement du client",

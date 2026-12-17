@@ -17,6 +17,8 @@ export interface StampBodyInput {
   quantity?: number;
   /** Owner/admin decision to push past a reached earning cap. Omitted unless true. */
   capOverride?: boolean;
+  /** "Save it for next time": the rewards this stamp earns are banked, not applied. Omitted unless true. */
+  keepRewards?: boolean;
   /** Idempotency key, omitted while none is held. */
   clientKey?: string | null;
 }
@@ -46,6 +48,7 @@ export function buildStampBody(input: StampBodyInput): Body | undefined {
   if (input.locationId) body.location_id = input.locationId;
   if (input.quantity != null && input.quantity > 1) body.quantity = input.quantity;
   if (input.capOverride) body.cap_override = true;
+  if (input.keepRewards) body.keep_rewards = true;
   if (input.clientKey) body.client_key = input.clientKey;
   return orNothing(body);
 }

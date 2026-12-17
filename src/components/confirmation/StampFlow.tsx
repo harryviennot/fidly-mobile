@@ -40,6 +40,7 @@ import { clampStampQuantity, maxStampQuantity } from "@/utils/stamps";
 import { stampScreenState } from "@/utils/stampScreen";
 import { partwayRewardReached, pendingLine } from "@/utils/stampRewards";
 import { appliedRewardsView, withAppliedAcrossScan } from "@/utils/rewards/appliedRewards";
+import { nextStampRewardsView } from "@/utils/rewards/nextStampRewards";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";
 import { stampCardSize } from "@/components/levels/levels";
@@ -56,6 +57,7 @@ import { StampStepper } from "./StampStepper";
 import { CapBlockedScreen } from "./CapBlockedScreen";
 import { CustomerHeader } from "./CustomerHeader";
 import { AppliedRewardsBanner } from "./AppliedRewardsBanner";
+import { NextStampRewardsNotice } from "./NextStampRewardsNotice";
 import { AnimatedBalance } from "./AnimatedBalance";
 import { ACTION_ENTER, BODY_ENTER, DETAIL_ENTER, ICON_ENTER, SOFT_ENTER } from "./animations";
 import { SUCCESS_GREEN, SUCCESS_TINT, UNLOCK_AMBER, UNLOCK_TINT } from "./palette";
@@ -150,6 +152,12 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
     rewardsCount: customer.rewards ?? 0,
   });
 
+  // The rewards the next stamp comes with, announced before the customer is
+  // charged. "Save it for next time" is the employee's choice for this scan.
+  const [rewardsSaved, setRewardsSaved] = useState(false);
+  const nextRewards = nextStampRewardsView(customer.program, rewardsSaved);
+  const keepRewards = nextRewards.kind === "kept";
+
   // How many stamps this scan is worth. Capped at what the card can absorb, so
   // the stepper never promises stamps the server would drop.
   const [quantity, setQuantity] = useState(1);
@@ -184,12 +192,16 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   const line = pendingLine({
     inFlight: hintKey !== null,
     willCompleteCard,
-    partwayReward: partwayRewardReached({
-      rewards: customer.program?.rewards,
-      current: currentStamps,
-      quantity,
-      total: totalStamps,
-    }),
+    // The notice above the card already names the reward this stamp comes with.
+    partwayReward:
+      nextRewards.kind === "none"
+        ? partwayRewardReached({
+            rewards: customer.program?.rewards,
+            current: currentStamps,
+            quantity,
+            total: totalStamps,
+          })
+        : null,
   });
 
   // The route reads this to turn off the swipe-back gesture and swallow the
@@ -285,8 +297,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   async function handleAddStamp(overrideNow?: boolean) {
     const override = overrideNow ?? capOverride;
     // The key is filed under this exact request. Pressing Retry re-sends the
-    // same body and therefore the same key; changing the quantity or waiving
-    // the cap makes it a different request, which mints a new one.
+    // same body and therefore the same key; changing the quantity, waiving
+    // the cap or saving the rewards makes it a different request, which mints
+    // a new one.
     const fingerprint = scanFingerprint({
       action: "stamp",
       businessId,
@@ -294,6 +307,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       locationId: selectedLocation?.id ?? null,
       quantity,
       capOverride: override,
+      keepRewards,
     });
     const before: StampReconcileTarget = {
       action: "stamp",
@@ -324,6 +338,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
         selectedLocation?.id,
         quantity,
         override,
+        keepRewards,
         claim.key
       );
       // Settled: from here an identical tap is a second deliberate scan and has
@@ -358,7 +373,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       // employee next returns to the lobby, so it never interrupts scanning.
       markScanCompleted();
     } catch (err) {
-      await handleAddFailure(err, before, fingerprint);
+      await handleAddFailure(err, before, fingerprint, keepRewards);
     } finally {
       writeLock.release();
       setStamping(false);
@@ -375,7 +390,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   async function handleAddFailure(
     err: unknown,
     before: StampReconcileTarget,
-    fingerprint: string
+    fingerprint: string,
+    keepRewards: boolean
   ) {
     const failure = classifyMutationFailure(err);
 
@@ -386,13 +402,15 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       if (verdict === "credited" && fresh) {
         clientKeys.current = releaseClientKey(clientKeys.current, fingerprint);
         setCustomer(fresh);
-        // The answer was lost, so a "use now" reward the scan applied is read
-        // off the card: it still has to be handed over.
+        // The answer was lost, so a reward the scan applied is read off the
+        // card: it still has to be handed over.
         setSuccess(
           withAppliedAcrossScan(reconciledResponse(fresh), fresh, {
             from: before.stamps,
             beforeTotal: totalStamps,
             afterTotal: stampCardSize(fresh, design?.total_stamps),
+            heldBefore: heldRewards,
+            keepRewards,
           })
         );
         setAlreadyCounted(true);
@@ -1179,6 +1197,14 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           </View>
           {/* Above the card: a perk changes the bill, so it is read before charging. */}
           <PerkCallout level={customer.program?.level} />
+          {/* Same reason: the reward this stamp comes with is handed over with
+              this purchase, so the employee reads it before charging. */}
+          <NextStampRewardsNotice
+            view={nextRewards}
+            onSave={() => setRewardsSaved(true)}
+            onUndo={() => setRewardsSaved(false)}
+            disabled={inFlight || retriesAdd}
+          />
           {/* Only when the list below CANNOT name them. A count above a list
               that shows each reward by name, with its own deadline and its own
               button, is the same fact written twice — and it cost a row of

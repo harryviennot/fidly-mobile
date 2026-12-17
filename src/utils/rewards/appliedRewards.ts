@@ -1,9 +1,17 @@
 /**
  * What the success screen says about rewards the server redeemed during the
- * scan ("use now" rewards): nothing, the one to hand over, or the list.
+ * scan (a card that gives its rewards on the stamp): nothing, the one to hand
+ * over, or the list.
  */
 
-import type { AppliedReward, BankedReward, Customer, ProgramReward, StampResponse } from "../../types/api";
+import type {
+  AppliedReward,
+  BankedReward,
+  Customer,
+  ProgramReward,
+  RewardTiming,
+  StampResponse,
+} from "../../types/api";
 
 export type AppliedRewardsView =
   | { kind: "none" }
@@ -19,6 +27,8 @@ export function appliedRewardsView(
   return names.length === 1 ? { kind: "one", name: names[0] } : { kind: "many", names };
 }
 
+type HeldList = readonly Pick<BankedReward, "reward_id">[] | null | undefined;
+
 interface AcrossScanInput {
   /** Stamps on the card before the scan, and after it (the re-read customer). */
   from: number;
@@ -26,59 +36,81 @@ interface AcrossScanInput {
   /** The card's size before the scan and as the re-read customer reports it. */
   beforeTotal: number;
   afterTotal: number;
-  /** The re-read customer's ladder and held rewards. */
+  /** When the card gives its rewards, as the re-read customer reports it. */
+  timing: RewardTiming | undefined;
+  /** The scan asked to save its rewards for next time, so it applied none. */
+  keepRewards?: boolean;
+  /** The re-read customer's ladder. */
   rewards: readonly ProgramReward[] | null | undefined;
-  held: readonly Pick<BankedReward, "reward_id">[] | null | undefined;
+  /** The rewards held before the scan, and on the re-read customer. */
+  heldBefore: HeldList;
+  held: HeldList;
+}
+
+function countHeld(list: readonly Pick<BankedReward, "reward_id">[], rewardId: string): number {
+  return list.filter((reward) => reward.reward_id === rewardId).length;
 }
 
 /**
- * The "use now" rewards a scan applied, read off the card when the scan's own
- * answer was lost: every partway "now" entry the stamps moved across that the
- * customer does not hold (a held one means its redemption failed, and the held
- * list shows it). No instance id is known here, so `id` repeats the ladder id;
- * only `name` is read.
+ * The rewards a scan applied, read off the card when the scan's own answer was
+ * lost: on a card that gives its rewards on the stamp, every rung the stamps
+ * moved across (the last one included) that the customer does not hold one more
+ * of than before the scan (an extra one means its redemption failed, and the
+ * held list shows it). No instance id is known here, so `id` repeats the ladder
+ * id; only `name` is read.
  *
- * Anything it cannot place on one card (stamps that went backwards, a card that
- * changed size, a held list it was not sent) names nothing.
+ * Anything it cannot place on one card (a card on the next visit, a scan that
+ * asked to save its rewards, stamps that went backwards, a card that changed
+ * size, a held list it was not sent) names nothing.
  */
 export function appliedAcrossScan({
   from,
   to,
   beforeTotal,
   afterTotal,
+  timing,
+  keepRewards = false,
   rewards,
+  heldBefore,
   held,
 }: AcrossScanInput): AppliedReward[] {
-  if (!Array.isArray(rewards) || !Array.isArray(held)) return [];
+  if (timing !== "on_stamp" || keepRewards) return [];
+  if (!Array.isArray(rewards) || !Array.isArray(held) || !Array.isArray(heldBefore)) return [];
   if (beforeTotal !== afterTotal || to <= from) return [];
   return rewards
     .filter(
       (rung) =>
-        rung.use === "now" &&
         rung.threshold > from &&
         rung.threshold <= to &&
-        rung.threshold < afterTotal &&
-        !held.some((reward) => reward.reward_id === rung.id)
+        countHeld(held, rung.id) <= countHeld(heldBefore, rung.id)
     )
     .sort((a, b) => a.threshold - b.threshold)
     .map((rung) => ({ id: rung.id, reward_id: rung.id, name: rung.name }));
 }
 
 /**
- * A reconciled stamp success plus the "use now" rewards the scan applied, read
- * off the re-read customer: `card` holds the stamps before the scan and the
- * card's size before and after it.
+ * A reconciled stamp success plus the rewards the scan applied, read off the
+ * re-read customer: `card` holds the stamps before the scan, the card's size
+ * before and after it, what the customer held before it, and whether the scan
+ * asked to save its rewards.
  */
 export function withAppliedAcrossScan(
   response: StampResponse,
   fresh: Customer,
-  card: { from: number; beforeTotal: number; afterTotal: number }
+  card: {
+    from: number;
+    beforeTotal: number;
+    afterTotal: number;
+    heldBefore: HeldList;
+    keepRewards?: boolean;
+  }
 ): StampResponse {
   return {
     ...response,
     applied_rewards: appliedAcrossScan({
       ...card,
       to: fresh.stamps,
+      timing: fresh.program?.reward_timing,
       rewards: fresh.program?.rewards,
       held: fresh.program?.banked_rewards,
     }),

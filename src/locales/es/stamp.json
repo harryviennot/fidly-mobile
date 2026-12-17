@@ -44,6 +44,14 @@
     "note": "Ya consta como canjeada, no hace falta canjearla.",
     "noteMany": "Ya constan como canjeadas, no hace falta canjearlas."
   },
+  "nextRewards": {
+    "lead": "Esta visita incluye:",
+    "save": "Guardarla para la próxima vez",
+    "saveMany": "Guardarlas para la próxima vez",
+    "saved": "Guardada para la próxima vez:",
+    "savedMany": "Guardadas para la próxima vez:",
+    "undo": "Deshacer"
+  },
   "errors": {
     "noBusinessSelected": "Ningún comercio seleccionado",
     "loadFailed": "No se ha podido cargar el cliente",
