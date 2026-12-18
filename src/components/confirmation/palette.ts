@@ -3,7 +3,8 @@
  *
  * Soft tinted circles with a colored glyph rather than solid saturated discs:
  * these screens show up dozens of times a day, so the only fully saturated
- * element on them is the action button.
+ * element on them is the action button. The one exception is the give-it-now
+ * banner, a solid amber slab: that reward must be handed over right now.
  */
 export const SUCCESS_GREEN = "#16a34a";
 export const SUCCESS_TINT = "rgba(34, 197, 94, 0.14)";

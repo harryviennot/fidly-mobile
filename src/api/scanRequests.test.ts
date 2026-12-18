@@ -22,6 +22,11 @@ describe("buildStampBody", () => {
     expect(buildStampBody({ capOverride: true })).toEqual({ cap_override: true });
   });
 
+  it("omits keep_rewards unless it is true", () => {
+    expect(buildStampBody({ keepRewards: false })).toBeUndefined();
+    expect(buildStampBody({ keepRewards: true })).toEqual({ keep_rewards: true });
+  });
+
   it("omits a null or absent location", () => {
     expect(buildStampBody({ locationId: null })).toBeUndefined();
     expect(buildStampBody({ locationId: "loc-1" })).toEqual({ location_id: "loc-1" });
@@ -33,12 +38,14 @@ describe("buildStampBody", () => {
         locationId: "loc-1",
         quantity: 4,
         capOverride: true,
+        keepRewards: true,
         clientKey: "k-1",
       })
     ).toEqual({
       location_id: "loc-1",
       quantity: 4,
       cap_override: true,
+      keep_rewards: true,
       client_key: "k-1",
     });
   });

@@ -26,6 +26,8 @@
     "collectAgain": "Może znów zbierać pieczątki!",
     "rewardBanked": "Nagroda zapisana!",
     "rewardBankedFor": "Karta klienta {{name}} jest pełna. Nagroda została zapisana, a karta zbiera dalej.",
+    "savedFor": "Zapisana na następną wizytę:",
+    "savedForMany": "Zapisane na następną wizytę:",
     "rewardsWaiting_one": "1 nagroda czeka na odebranie.",
     "rewardsWaiting_few": "{{count}} nagrody czekają na odebranie.",
     "rewardsWaiting_many": "{{count}} nagród czeka na odebranie.",
@@ -38,6 +40,19 @@
     "banner": "Nagroda gotowa!",
     "prompt": "Odebrać nagrodę teraz?",
     "entitled": "Ten klient ma prawo do nagrody!"
+  },
+  "applied": {
+    "lead": "Do tego zakupu:",
+    "note": "Nagroda jest już oznaczona jako odebrana, nie trzeba jej odbierać.",
+    "noteMany": "Nagrody są już oznaczone jako odebrane, nie trzeba ich odbierać."
+  },
+  "nextRewards": {
+    "lead": "Ta wizyta daje:",
+    "save": "Zapisz ją na następny raz",
+    "saveMany": "Zapisz je na następny raz",
+    "saved": "Zapisana na następny raz:",
+    "savedMany": "Zapisane na następny raz:",
+    "undo": "Cofnij"
   },
   "errors": {
     "noBusinessSelected": "Nie wybrano firmy",

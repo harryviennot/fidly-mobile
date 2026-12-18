@@ -26,6 +26,8 @@
     "collectAgain": "¡Ya puede empezar a juntar sellos otra vez!",
     "rewardBanked": "¡Recompensa guardada!",
     "rewardBankedFor": "{{name}} ha completado su tarjeta. La recompensa queda guardada y su tarjeta sigue activa.",
+    "savedFor": "Guardada para su próxima visita:",
+    "savedForMany": "Guardadas para su próxima visita:",
     "rewardsWaiting_one": "1 recompensa pendiente de canjear.",
     "rewardsWaiting_few": "{{count}} recompensas pendientes de canjear.",
     "rewardsWaiting_many": "{{count}} recompensas pendientes de canjear.",
@@ -38,6 +40,19 @@
     "banner": "¡Recompensa disponible!",
     "prompt": "¿Quieres canjear su recompensa ahora?",
     "entitled": "¡Este cliente tiene derecho a su recompensa!"
+  },
+  "applied": {
+    "lead": "Con esta compra:",
+    "note": "Ya consta como canjeada, no hace falta canjearla.",
+    "noteMany": "Ya constan como canjeadas, no hace falta canjearlas."
+  },
+  "nextRewards": {
+    "lead": "Esta visita incluye:",
+    "save": "Guardarla para la próxima vez",
+    "saveMany": "Guardarlas para la próxima vez",
+    "saved": "Guardada para la próxima vez:",
+    "savedMany": "Guardadas para la próxima vez:",
+    "undo": "Deshacer"
   },
   "errors": {
     "noBusinessSelected": "Ningún comercio seleccionado",

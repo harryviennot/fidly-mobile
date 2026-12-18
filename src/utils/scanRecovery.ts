@@ -94,6 +94,9 @@ export type ReconcileTarget =
       balance: number;
     };
 
+/** The stamp scan's own snapshot, for the code that only ever reconciles a stamp. */
+export type StampReconcileTarget = Extract<ReconcileTarget, { action: "stamp" }>;
+
 export type ReconcileVerdict =
   /** It landed. Show the "already counted" success. */
   | "credited"
