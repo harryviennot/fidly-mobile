@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/auth-context";
-import { classifyAuthError } from "@/lib/auth-errors";
-import { isPlausibleEmail } from "@/lib/password-reset";
+import { isPlausibleEmail, resetRequestOutcome } from "@/lib/auth/password-reset";
 import {
   AuthScreen,
   AuthTextField,
@@ -16,7 +15,7 @@ import {
 type Step = "form" | "sent";
 
 interface ForgotPasswordFormProps {
-  /** The address typed on the sign-in step. The screen that owns it keeps it. */
+  /** The screen's email; the owning screen keeps it. */
   email: string;
   onEmailChange: (email: string) => void;
   /** The back arrow in the top bar. */
@@ -49,6 +48,8 @@ export function ForgotPasswordForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  // Read synchronously, unlike `loading`, so two quick taps send one request.
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -57,19 +58,19 @@ export function ForgotPasswordForm({
   }, [cooldown]);
 
   const handleSend = useCallback(async () => {
-    if (loading || cooldown > 0) return;
+    if (inFlight.current || cooldown > 0) return;
     if (!isPlausibleEmail(email)) {
       setError(t("errors.invalidEmail"));
       return;
     }
+    inFlight.current = true;
     setError(null);
     setLoading(true);
     try {
       const { error: resetError } = await resetPassword(email);
-      if (resetError) {
-        setError(
-          t(`errors.${classifyAuthError(resetError.message, resetError.code)}` as "errors.generic")
-        );
+      const outcome = resetRequestOutcome(resetError);
+      if (outcome !== "sent") {
+        setError(t(`errors.${outcome}` as "errors.generic"));
         return;
       }
       setCooldown(RESEND_COOLDOWN_SECONDS);
@@ -77,9 +78,10 @@ export function ForgotPasswordForm({
     } catch {
       setError(t("errors.unexpected"));
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
-  }, [loading, cooldown, email, resetPassword, t]);
+  }, [cooldown, email, resetPassword, t]);
 
   if (step === "sent") {
     return (

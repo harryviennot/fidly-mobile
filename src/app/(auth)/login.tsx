@@ -193,20 +193,13 @@ export default function LoginScreen() {
     setPhase(target);
   };
 
-  // Moves to the sign-in form. An address handed over from the sign-up or reset
+  // Moves to the sign-in or reset step. An address handed over from the sign-up
   // step replaces what was typed; the password never carries over.
-  const openCredentials = (prefillEmail?: string) => {
+  const openPhase = (next: "credentials" | "forgot", prefillEmail?: string) => {
     if (prefillEmail) setEmail(prefillEmail);
     setPassword("");
     setError(null);
-    setPhase("credentials");
-  };
-
-  const openForgotPassword = (prefillEmail?: string) => {
-    if (prefillEmail) setEmail(prefillEmail);
-    setPassword("");
-    setError(null);
-    setPhase("forgot");
+    setPhase(next);
   };
 
   if (oauthCallbackInFlight) {
@@ -267,8 +260,8 @@ export default function LoginScreen() {
               // Says "we've kept your code" in the form's own subtitle rather
               // than in a second box above it saying the same thing.
               codeParked={codeParked}
-              onSwitchToSignIn={openCredentials}
-              onForgotPassword={openForgotPassword}
+              onSwitchToSignIn={(address) => openPhase("credentials", address)}
+              onForgotPassword={(address) => openPhase("forgot", address)}
             />
           }
         />
@@ -277,7 +270,7 @@ export default function LoginScreen() {
           email={email}
           onEmailChange={setEmail}
           onBack={handleBack}
-          onBackToSignIn={() => openCredentials()}
+          onBackToSignIn={() => openPhase("credentials")}
         />
       ) : (
         <AuthScreen
@@ -321,7 +314,7 @@ export default function LoginScreen() {
           <BlockButton
             variant="quiet"
             title={t("forgotCta")}
-            onPress={() => openForgotPassword()}
+            onPress={() => openPhase("forgot")}
           />
           <BlockButton
             variant="quiet"

@@ -22,7 +22,7 @@ import { writeLastLogin } from "@/lib/last-login";
 import { clearPendingJoinCode } from "@/lib/pending-join-code";
 import { loadOptionalModule } from "@/lib/optional-native";
 import { signUpMetadata } from "@/lib/sign-up-metadata";
-import { buildPasswordResetUrl } from "@/lib/password-reset";
+import { buildPasswordResetUrl } from "@/lib/auth/password-reset";
 import i18n from "@/locales/i18n";
 
 export type OAuthProvider = "apple" | "google";

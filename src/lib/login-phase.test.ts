@@ -22,8 +22,6 @@ describe("initialAuthPhase", () => {
   });
 
   test("never opens the password reset step from a URL", () => {
-    // The reset step is reached from the sign-in form with an address in hand;
-    // opening it cold would show an empty form with nothing to go back to.
     expect(initialAuthPhase("forgot")).toBe("choose");
   });
 
