@@ -25,8 +25,9 @@
     "networkError": "Network error. Check your connection.",
     "providerUnavailable": "This sign-in method isn't available right now. Sign in with email instead.",
     "generic": "Something went wrong. Please try again.",
-    "emailExists": "There's already an account for this email. Sign in instead.",
-    "otpInvalid": "That code is wrong or has expired. Try again, or send a new one."
+    "emailExists": "There's already an account for this email.",
+    "otpInvalid": "That code is wrong or has expired. Try again, or send a new one.",
+    "invalidEmail": "Enter a valid email address."
   },
   "signup": {
     "title": "Create your account",
@@ -40,7 +41,8 @@
     "ruleUpper": "uppercase",
     "ruleDigit": "number",
     "ruleSymbol": "symbol",
-    "subtitleWithCode": "We've kept your code. Set this up and you're in."
+    "subtitleWithCode": "We've kept your code. Set this up and you're in.",
+    "signInWithEmail": "Sign in with this email"
   },
   "otp": {
     "title": "Check your email",
@@ -49,5 +51,18 @@
     "resend": "Send the code again",
     "resendIn": "Send again in {{seconds}}s"
   },
-  "signupCta": "Create an account"
+  "signupCta": "Create an account",
+  "forgotCta": "Forgot password?",
+  "forgot": {
+    "title": "Reset your password",
+    "subtitle": "Enter your email and we'll send you a link to choose a new one.",
+    "send": "Send the link",
+    "sentTitle": "Check your email",
+    "sentSubtitle": "If an account uses {{email}}, we've sent it a link.",
+    "sentSteps": "Open it, choose a new password, then come back here and sign in.",
+    "sentHint": "Nothing yet? Check your spam folder.",
+    "backToSignIn": "Back to sign in",
+    "resend": "Send it again",
+    "resendIn": "Send it again in {{seconds}}s"
+  }
 }

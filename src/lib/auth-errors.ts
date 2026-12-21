@@ -56,7 +56,15 @@ export function classifyAuthError(
     return "invalidCredentials";
   }
 
-  if (msg.includes("rate") || msg.includes("too many") || msg.includes("429")) {
+  // Supabase's per-address email limit says "you can only request this after
+  // N seconds": no "rate" in the text, so the code and that phrase carry it.
+  if (
+    msg.includes("rate") ||
+    msg.includes("too many") ||
+    msg.includes("429") ||
+    msg.includes("you can only request this after") ||
+    String(code ?? "").includes("rate_limit")
+  ) {
     return "tooManyRequests";
   }
 

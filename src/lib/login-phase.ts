@@ -1,5 +1,10 @@
-export type AuthPhase = "choose" | "credentials" | "signup";
+export type AuthPhase = "choose" | "credentials" | "signup" | "forgot";
 
+/**
+ * The phases a URL may ask for. `forgot` is not one of them: it is reached
+ * from the sign-in form with an address in hand, so opening it cold would show
+ * an empty form with nowhere sensible to go back to.
+ */
 const PHASES: readonly AuthPhase[] = ["choose", "credentials", "signup"];
 
 /**
@@ -20,11 +25,14 @@ export function initialAuthPhase(param: string | undefined | null): AuthPhase {
 }
 
 /**
- * Where "back" goes: out of the screen entirely, or to the chooser.
+ * Where "back" goes: out of the screen entirely, to the chooser, or (from the
+ * password reset step) to the sign-in form.
  *
  * A phase the caller seeded must leave, because the chooser is the screen we
  * were routed past — dropping into it would put the duplicate right back in
- * front of the person we just spared it.
+ * front of the person we just spared it. The reset step is the exception: it
+ * always returns to sign-in, seeded or not, since it can only be reached from
+ * there and leaving would drop the address and the parked join code.
  */
 export function backFromPhase({
   phase,
@@ -32,7 +40,8 @@ export function backFromPhase({
 }: {
   phase: AuthPhase;
   seeded: boolean;
-}): "leave" | "choose" {
+}): "leave" | "choose" | "credentials" {
+  if (phase === "forgot") return "credentials";
   if (phase === "choose") return "leave";
   return seeded ? "leave" : "choose";
 }

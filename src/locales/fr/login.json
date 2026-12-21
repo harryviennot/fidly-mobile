@@ -25,8 +25,9 @@
     "networkError": "Erreur réseau. Vérifiez votre connexion.",
     "providerUnavailable": "Cette méthode de connexion n'est pas disponible pour le moment. Connectez-vous avec votre email.",
     "generic": "Une erreur s'est produite. Veuillez réessayer.",
-    "emailExists": "Un compte existe déjà pour cet email. Connectez-vous plutôt.",
-    "otpInvalid": "Ce code est incorrect ou a expiré. Réessayez, ou demandez-en un nouveau."
+    "emailExists": "Un compte existe déjà pour cet email.",
+    "otpInvalid": "Ce code est incorrect ou a expiré. Réessayez, ou demandez-en un nouveau.",
+    "invalidEmail": "Cette adresse email ne semble pas valide."
   },
   "signup": {
     "title": "Créez votre compte",
@@ -40,7 +41,8 @@
     "ruleUpper": "majuscule",
     "ruleDigit": "chiffre",
     "ruleSymbol": "symbole",
-    "subtitleWithCode": "On a gardé votre code. Créez votre compte et c'est réglé."
+    "subtitleWithCode": "On a gardé votre code. Créez votre compte et c'est réglé.",
+    "signInWithEmail": "Me connecter avec cet email"
   },
   "otp": {
     "title": "Vérifiez vos emails",
@@ -49,5 +51,18 @@
     "resend": "Renvoyer le code",
     "resendIn": "Renvoyer dans {{seconds}}s"
   },
-  "signupCta": "Créer un compte"
+  "signupCta": "Créer un compte",
+  "forgotCta": "Mot de passe oublié ?",
+  "forgot": {
+    "title": "Mot de passe oublié",
+    "subtitle": "Entrez votre email et on vous envoie un lien pour en choisir un nouveau.",
+    "send": "Envoyer le lien",
+    "sentTitle": "Vérifiez vos emails",
+    "sentSubtitle": "Si un compte existe pour {{email}}, un lien vient d'être envoyé à cette adresse.",
+    "sentSteps": "Ouvrez-le, choisissez un nouveau mot de passe, puis revenez ici pour vous connecter.",
+    "sentHint": "Rien reçu ? Regardez dans vos spams.",
+    "backToSignIn": "Retour à la connexion",
+    "resend": "Renvoyer le lien",
+    "resendIn": "Renvoyer dans {{seconds}}s"
+  }
 }
