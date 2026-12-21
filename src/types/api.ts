@@ -6,6 +6,20 @@ export interface ProgramReward {
   name: string;
   /** True when primary_value already reached this threshold. */
   reached: boolean;
+  /** How long it stays valid once saved: "days" for `expires_days`, "keep" (or absent) until used. */
+  use?: "days" | "keep";
+  /** Days a "days" reward stays valid. */
+  expires_days?: number | null;
+}
+
+/** When a stamp card gives its rewards: with the visit that adds the stamp, or on a later one. */
+export type RewardTiming = "on_stamp" | "next_visit";
+
+/** A reward the card's next stamp comes with (backend `next_stamp_rewards`). */
+export interface NextStampReward {
+  /** The ladder entry it comes from. */
+  reward_id: string;
+  name: string;
 }
 
 /** A loyalty level as the scan response names it (backend `_brief`). */
@@ -95,6 +109,17 @@ export interface ProgramSnapshot {
    * Optional because older backends do not send it.
    */
   level?: ProgramLevel | null;
+  /**
+   * When this card gives its rewards, as it applies right now (`next_visit`
+   * while levels are on). Absent on older backends, which read as `next_visit`.
+   */
+  reward_timing?: RewardTiming;
+  /**
+   * The rewards the card's next single stamp comes with. Only sent on
+   * `on_stamp`, with levels off, when that stamp lands on a reward; empty or
+   * absent otherwise.
+   */
+  next_stamp_rewards?: NextStampReward[];
 }
 
 /** One reward instance the customer holds (backend `customer_rewards` row). */
@@ -151,6 +176,15 @@ export interface Customer {
    *  the QR resolved to an enrollment with a program. */
   program?: ProgramSnapshot;
   pass_url?: string;
+}
+
+/** A reward the server redeemed during the scan (the card gives its rewards on the stamp). */
+export interface AppliedReward {
+  /** The redeemed `customer_rewards` id, or the ladder id when rebuilt from the card after a lost answer. */
+  id: string;
+  /** The ladder entry it came from. */
+  reward_id: string | null;
+  name: string;
 }
 
 export interface StampResponse {
@@ -210,6 +244,11 @@ export interface StampResponse {
    */
   level_before?: LevelBrief | null;
   level_after?: LevelBrief | null;
+  /**
+   * Rewards the server already redeemed during this scan, to be handed over at
+   * the counter now. Empty or absent when none; absent on older backends.
+   */
+  applied_rewards?: AppliedReward[] | null;
 }
 
 // Server-built 3:2 card chip: a finished image plus its fill colour.

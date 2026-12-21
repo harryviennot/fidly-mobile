@@ -9,7 +9,8 @@
     "pending_few": "+{{count}} stamps",
     "pending_many": "+{{count}} stamps",
     "pending_other": "+{{count}} stamps",
-    "completesCard": "This completes the card"
+    "completesCard": "This completes the card",
+    "unlocksReward": "Unlocks {{name}}"
   },
   "scanNext": "Scan Next Customer",
   "skipForNow": "Skip for Now",
@@ -25,6 +26,8 @@
     "collectAgain": "They can start collecting stamps again!",
     "rewardBanked": "Reward saved!",
     "rewardBankedFor": "{{name}} completed their card. The reward is saved and their card keeps going.",
+    "savedFor": "Saved for their next visit:",
+    "savedForMany": "Saved for their next visit:",
     "rewardsWaiting_one": "1 reward waiting to be redeemed.",
     "rewardsWaiting_few": "{{count}} rewards waiting to be redeemed.",
     "rewardsWaiting_many": "{{count}} rewards waiting to be redeemed.",
@@ -37,6 +40,19 @@
     "banner": "Ready for Reward!",
     "prompt": "Would you like to redeem their reward now?",
     "entitled": "This customer is entitled to their reward!"
+  },
+  "applied": {
+    "lead": "With this purchase:",
+    "note": "Already marked as used, no need to redeem it.",
+    "noteMany": "Already marked as used, no need to redeem them."
+  },
+  "nextRewards": {
+    "lead": "This visit comes with:",
+    "save": "Save it for next time",
+    "saveMany": "Save them for next time",
+    "saved": "Saved for next time:",
+    "savedMany": "Saved for next time:",
+    "undo": "Undo"
   },
   "errors": {
     "noBusinessSelected": "No business selected",

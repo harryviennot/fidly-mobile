@@ -24,6 +24,7 @@ import {
   reconciledResponse,
   recoveryErrorKey,
   type ReconcileTarget,
+  type StampReconcileTarget,
   type RetryTarget,
   type ScanPhase,
 } from "@/utils/scanRecovery";
@@ -37,6 +38,10 @@ import { useBillingGate } from "@/hooks/use-billing-gate";
 import { useTheme } from "@/contexts/theme-context";
 import { clampStampQuantity, maxStampQuantity } from "@/utils/stamps";
 import { stampScreenState } from "@/utils/stampScreen";
+import { partwayRewardReached, pendingLine } from "@/utils/stampRewards";
+import { appliedRewardsView, withAppliedAcrossScan } from "@/utils/rewards/appliedRewards";
+import { bankedOnScan } from "@/utils/rewards/bankedOnScan";
+import { nextStampRewardsView } from "@/utils/rewards/nextStampRewards";
 import { resolveWaiveAction } from "@/utils/cap";
 import { selectPluralForm } from "@/utils/plural";
 import { stampCardSize } from "@/components/levels/levels";
@@ -52,6 +57,8 @@ import { StampGrid } from "./StampGrid";
 import { StampStepper } from "./StampStepper";
 import { CapBlockedScreen } from "./CapBlockedScreen";
 import { CustomerHeader } from "./CustomerHeader";
+import { AppliedRewardsBanner } from "./AppliedRewardsBanner";
+import { NextStampRewardsNotice } from "./NextStampRewardsNotice";
 import { AnimatedBalance } from "./AnimatedBalance";
 import { ACTION_ENTER, BODY_ENTER, DETAIL_ENTER, ICON_ENTER, SOFT_ENTER } from "./animations";
 import { SUCCESS_GREEN, SUCCESS_TINT, UNLOCK_AMBER, UNLOCK_TINT } from "./palette";
@@ -116,6 +123,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // count-up + the stagger on the dots that were just added.
   const [preStampRewards, setPreStampRewards] = useState(0);
   const [preStampStamps, setPreStampStamps] = useState(0);
+  // The last stamp request asked to save its rewards for next time.
+  const [keptOnScan, setKeptOnScan] = useState(false);
   // Manager decided to push this customer past their earning limit. Lives for
   // one scan; the request carries it and the server re-checks the role.
   const [capOverride, setCapOverride] = useState(false);
@@ -146,6 +155,12 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
     rewardsCount: customer.rewards ?? 0,
   });
 
+  // The rewards the next stamp comes with, announced before the customer is
+  // charged. "Save it for next time" is the employee's choice for this scan.
+  const [rewardsSaved, setRewardsSaved] = useState(false);
+  const nextRewards = nextStampRewardsView(customer.program, rewardsSaved);
+  const keepRewards = nextRewards.kind === "kept";
+
   // How many stamps this scan is worth. Capped at what the card can absorb, so
   // the stepper never promises stamps the server would drop.
   const [quantity, setQuantity] = useState(1);
@@ -175,6 +190,22 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // is the one double-credit the idempotency key cannot close.
   const inFlight = phase !== "idle";
   const hintKey = hintKeyForPhase(phase);
+  // What the one-line slot under the grid says: the in-flight hint, then the
+  // card completing, then a partway reward this scan reaches, then the quantity.
+  const line = pendingLine({
+    inFlight: hintKey !== null,
+    willCompleteCard,
+    // The notice above the card already names the reward this stamp comes with.
+    partwayReward:
+      nextRewards.kind === "none"
+        ? partwayRewardReached({
+            rewards: customer.program?.rewards,
+            current: currentStamps,
+            quantity,
+            total: totalStamps,
+          })
+        : null,
+  });
 
   // The route reads this to turn off the swipe-back gesture and swallow the
   // Android back button. Leaving mid-request and rescanning is what mints a
@@ -269,8 +300,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   async function handleAddStamp(overrideNow?: boolean) {
     const override = overrideNow ?? capOverride;
     // The key is filed under this exact request. Pressing Retry re-sends the
-    // same body and therefore the same key; changing the quantity or waiving
-    // the cap makes it a different request, which mints a new one.
+    // same body and therefore the same key; changing the quantity, waiving
+    // the cap or saving the rewards makes it a different request, which mints
+    // a new one.
     const fingerprint = scanFingerprint({
       action: "stamp",
       businessId,
@@ -278,8 +310,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       locationId: selectedLocation?.id ?? null,
       quantity,
       capOverride: override,
+      keepRewards,
     });
-    const before: ReconcileTarget = {
+    const before: StampReconcileTarget = {
       action: "stamp",
       stamps: currentStamps,
       rewards,
@@ -297,6 +330,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       setAlreadyCounted(false);
       setPreStampRewards(rewards);
       setPreStampStamps(currentStamps);
+      setKeptOnScan(keepRewards);
       // Minted INSIDE the try. randomUUID is missing on older web builds and
       // throws when it is; out here that throw escaped the press handler and
       // the button did nothing at all, with no spinner and no banner.
@@ -308,6 +342,7 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
         selectedLocation?.id,
         quantity,
         override,
+        keepRewards,
         claim.key
       );
       // Settled: from here an identical tap is a second deliberate scan and has
@@ -334,13 +369,15 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       } else {
         const added = result.delta ?? Math.max(0, result.stamps - currentStamps);
         const earned = result.stamps >= totalStamps || (result.rewards ?? 0) > rewards;
-        await celebrate(added, earned || movedUp);
+        // A reward the server redeemed on this scan is a reward beat: it has to be handed over now.
+        const handedOver = appliedRewardsView(result.applied_rewards).kind !== "none";
+        await celebrate(added, earned || movedUp || handedOver);
       }
       // Arm the one-time rating prompt. It is NOT shown here — it fires when the
       // employee next returns to the lobby, so it never interrupts scanning.
       markScanCompleted();
     } catch (err) {
-      await handleAddFailure(err, before, fingerprint);
+      await handleAddFailure(err, before, fingerprint, keepRewards);
     } finally {
       writeLock.release();
       setStamping(false);
@@ -356,8 +393,9 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
    */
   async function handleAddFailure(
     err: unknown,
-    before: ReconcileTarget,
-    fingerprint: string
+    before: StampReconcileTarget,
+    fingerprint: string,
+    keepRewards: boolean
   ) {
     const failure = classifyMutationFailure(err);
 
@@ -368,7 +406,17 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
       if (verdict === "credited" && fresh) {
         clientKeys.current = releaseClientKey(clientKeys.current, fingerprint);
         setCustomer(fresh);
-        setSuccess(reconciledResponse(fresh));
+        // The answer was lost, so a reward the scan applied is read off the
+        // card: it still has to be handed over.
+        setSuccess(
+          withAppliedAcrossScan(reconciledResponse(fresh), fresh, {
+            from: before.stamps,
+            beforeTotal: totalStamps,
+            afterTotal: stampCardSize(fresh, design?.total_stamps),
+            heldBefore: heldRewards,
+            keepRewards,
+          })
+        );
         setAlreadyCounted(true);
         await acknowledge();
         markScanCompleted();
@@ -793,6 +841,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           textAlign: "center",
           lineHeight: 24,
         },
+        // A reward name inside the note: the one thing the employee reads.
+        savedName: { fontSize: 18, fontWeight: "700", color: theme.text },
         successActions: { width: "100%", gap: 2 },
         rewardPrompt: {
           fontSize: 16,
@@ -841,7 +891,12 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
         <AnimatedBalance from={from} to={to} style={styles.countBig} />
         <Text style={styles.countTotal}>/ {totalStamps}</Text>
       </View>
-      <StampGrid total={totalStamps} filled={to} popCount={popCount} />
+      <StampGrid
+        total={totalStamps}
+        filled={to}
+        popCount={popCount}
+        rewards={customer.program?.rewards}
+      />
     </>
   );
 
@@ -913,23 +968,43 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
   // only the icon, title and the actions differ.
   if (success && !redeemSuccess) {
     const added = success.delta ?? Math.max(0, success.stamps - preStampStamps);
-    const rolledOver = success.stamps < totalStamps && (success.rewards ?? 0) > preStampRewards;
+    const banked = bankedOnScan({
+      stampsBefore: preStampStamps,
+      rewardsBefore: preStampRewards,
+      stampsAfter: success.stamps,
+      rewardsAfter: success.rewards ?? 0,
+      added,
+      total: totalStamps,
+      ladder: customer.program?.rewards,
+    });
+    // The scan completed a stacking card: the counter restarted with the card's
+    // own reward saved. A partway reward saved on the way is a different line.
+    const rolledOver = banked.kind === "completed" && success.stamps < totalStamps;
+    const savedPartway = banked.kind === "partway";
     const completed = success.stamps >= totalStamps;
-    const earnedReward = rolledOver || completed;
-    // After a rollover the counter restarted, so the count-up runs from 0 in the
-    // fresh cycle instead of dropping from the old (higher) number.
-    const countFrom = rolledOver ? 0 : preStampStamps;
+    const earnedReward = rolledOver || savedPartway || completed;
+    // Redeeming right after the employee chose to save the reward would undo it.
+    const offersRedeem = earnedReward && !keptOnScan;
+    // After a restart the counter runs up from 0 in the fresh cycle instead of
+    // dropping from the old (higher) number, whether the reward was saved or handed over.
+    const restarted =
+      success.stamps < totalStamps &&
+      (success.stamps < preStampStamps || preStampStamps + added >= totalStamps);
+    const countFrom = restarted ? 0 : preStampStamps;
     // A confirmed-after-the-fact success says so, and says it once. The values
     // below it are the fresh ones, so the employee still reads the real card.
     const title = alreadyCounted
       ? t("success.alreadyCounted")
-      : rolledOver
+      : rolledOver || savedPartway
         ? t("success.rewardBanked")
         : completed
           ? t("success.cardComplete")
           : success.cap_applied
             ? t("cap.partialTitle")
             : t(`success.stampAdded_${plural(added)}`, { count: added });
+    // Rewards the server already redeemed on this scan: stays up as long as the
+    // screen does, the answer to a replayed request included.
+    const applied = appliedRewardsView(success.applied_rewards);
     // Reaching a level outranks the other titles; their detail lines still render.
     const { levelUp, celebrating, heading } = levelUps.forSuccess({
       result: success,
@@ -969,6 +1044,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
             </Animated.View>
           </View>
 
+          <AppliedRewardsBanner view={applied} />
+
           <Animated.View entering={DETAIL_ENTER} style={styles.successHero}>
             {levelUp && <LevelUpNote levelUp={levelUp} current={customer.program?.level} />}
             {renderHeroCard(countFrom, success.stamps, added)}
@@ -977,6 +1054,17 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
                 {t("success.rewardBankedFor", { name: customer.name })}
                 {"\n"}
                 {rewardsWaitingText(success.rewards ?? 0)}
+              </Text>
+            )}
+            {savedPartway && banked.names.length > 0 && (
+              <Text style={styles.successNote}>
+                {t(banked.names.length > 1 ? "success.savedForMany" : "success.savedFor")}
+                {banked.names.map((name, i) => (
+                  <Text key={`${i}-${name}`} style={styles.savedName}>
+                    {"\n"}
+                    {name}
+                  </Text>
+                ))}
               </Text>
             )}
             {completed && <Text style={styles.successNote}>{t("success.cardFull")}</Text>}
@@ -997,8 +1085,8 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           )}
 
           <Animated.View entering={ACTION_ENTER} style={styles.successActions}>
-            {completed && <Text style={styles.rewardPrompt}>{t("reward.prompt")}</Text>}
-            {earnedReward ? (
+            {completed && offersRedeem && <Text style={styles.rewardPrompt}>{t("reward.prompt")}</Text>}
+            {offersRedeem ? (
               <>
                 {renderRedeemButton()}
                 {/* Locked while the redemption is in flight, and dimmed to say
@@ -1143,6 +1231,14 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           </View>
           {/* Above the card: a perk changes the bill, so it is read before charging. */}
           <PerkCallout level={customer.program?.level} />
+          {/* Same reason: the reward this stamp comes with is handed over with
+              this purchase, so the employee reads it before charging. */}
+          <NextStampRewardsNotice
+            view={nextRewards}
+            onSave={() => setRewardsSaved(true)}
+            onUndo={() => setRewardsSaved(false)}
+            disabled={inFlight || retriesAdd}
+          />
           {/* Only when the list below CANNOT name them. A count above a list
               that shows each reward by name, with its own deadline and its own
               button, is the same fact written twice — and it cost a row of
@@ -1163,14 +1259,27 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
           zone is the one that absorbs slack. Centring the header as a whole
           used to float the customer block down the screen with the card. */}
       <View style={[styles.middle, !hasBankedRewards && styles.middleFill]}>
-          <StampGrid total={totalStamps} filled={currentStamps} pending={quantity} />
+          <StampGrid
+            total={totalStamps}
+            filled={currentStamps}
+            pending={quantity}
+            rewards={customer.program?.rewards}
+          />
           <View style={styles.pendingRow}>
             {/* Keyed so the line re-animates as the promise changes, and the
                 "completes the card" beat lands the moment it becomes true.
                 The in-flight hint borrows this same fixed-height slot, so a
                 slow network moves nothing on the screen. */}
             <Animated.Text
-              key={hintKey ?? (willCompleteCard ? "complete" : `pending-${quantity}`)}
+              key={
+                line.kind === "inFlight"
+                  ? hintKey
+                  : line.kind === "completes"
+                    ? "complete"
+                    : line.kind === "partway"
+                      ? `partway-${line.name}`
+                      : `pending-${quantity}`
+              }
               entering={FadeIn.duration(160)}
               // The slot is a fixed 26pt so nothing shifts. The hint lines are
               // twice the length of the quantity line they replace, so at a
@@ -1178,18 +1287,20 @@ export function StampFlow({ customer, setCustomer, businessId, enrollmentId }: S
               // card above and the notices below. One line, ellipsised.
               numberOfLines={1}
               style={
-                hintKey
+                line.kind === "inFlight"
                   ? styles.hintText
-                  : willCompleteCard
+                  : line.kind === "completes" || line.kind === "partway"
                     ? styles.completeText
                     : styles.pendingText
               }
             >
-              {hintKey
+              {line.kind === "inFlight"
                 ? t(hintKey as never)
-                : willCompleteCard
+                : line.kind === "completes"
                   ? t("quantity.completesCard")
-                  : t(`quantity.pending_${plural(quantity)}`, { count: quantity })}
+                  : line.kind === "partway"
+                    ? t("quantity.unlocksReward", { name: line.name })
+                    : t(`quantity.pending_${plural(quantity)}`, { count: quantity })}
             </Animated.Text>
           </View>
           {capOverride && (

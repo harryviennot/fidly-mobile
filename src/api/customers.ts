@@ -43,10 +43,12 @@ export async function addStamp(
   quantity?: number,
   /** Owner/admin decision to push past a reached earning cap. Omitted unless true. */
   capOverride?: boolean,
+  /** "Save it for next time": the rewards this stamp earns are banked, not applied. Omitted unless true. */
+  keepRewards?: boolean,
   /** Idempotency key. The same key on a retry credits once, not twice. */
   clientKey?: string | null
 ): Promise<StampResponse> {
-  const body = buildStampBody({ locationId, quantity, capOverride, clientKey });
+  const body = buildStampBody({ locationId, quantity, capOverride, keepRewards, clientKey });
 
   try {
     return await apiFetch<StampResponse>(
