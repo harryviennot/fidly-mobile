@@ -22,6 +22,23 @@ describe("classifyAuthError", () => {
     }
   });
 
+  it("maps Supabase's per-address email limit to tooManyRequests", () => {
+    // The message carries no "rate" or "too many": only the code and the
+    // "request this after N seconds" wording identify it.
+    expect(
+      classifyAuthError(
+        "For security purposes, you can only request this after 52 seconds.",
+        "over_email_send_rate_limit"
+      )
+    ).toBe("tooManyRequests");
+    expect(
+      classifyAuthError("For security purposes, you can only request this after 52 seconds.")
+    ).toBe("tooManyRequests");
+    expect(classifyAuthError("Anything", "over_request_rate_limit")).toBe(
+      "tooManyRequests"
+    );
+  });
+
   it("maps a missing account to userNotFound", () => {
     expect(classifyAuthError("User not found")).toBe("userNotFound");
     expect(classifyAuthError("no user found for this email")).toBe("userNotFound");

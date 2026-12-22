@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/auth-context";
 import { AuthMethodChooser } from "@/components/auth/AuthMethodChooser";
 import { EmailSignUpForm } from "@/components/auth/EmailSignUpForm";
+import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { CreateBusinessSheet } from "@/components/auth/CreateBusinessSheet";
 import {
   AuthScreen,
@@ -184,11 +185,21 @@ export default function LoginScreen() {
   // stepping back rather than landing somewhere new.
   const handleBack = () => {
     setError(null);
-    if (backFromPhase({ phase, seeded: seededPhase !== "choose" }) === "leave") {
+    const target = backFromPhase({ phase, seeded: seededPhase !== "choose" });
+    if (target === "leave") {
       router.back();
       return;
     }
-    setPhase("choose");
+    setPhase(target);
+  };
+
+  // Moves to the sign-in or reset step. An address handed over from the sign-up
+  // step replaces what was typed; the password never carries over.
+  const openPhase = (next: "credentials" | "forgot", prefillEmail?: string) => {
+    if (prefillEmail) setEmail(prefillEmail);
+    setPassword("");
+    setError(null);
+    setPhase(next);
   };
 
   if (oauthCallbackInFlight) {
@@ -249,12 +260,17 @@ export default function LoginScreen() {
               // Says "we've kept your code" in the form's own subtitle rather
               // than in a second box above it saying the same thing.
               codeParked={codeParked}
-              onSwitchToSignIn={() => {
-                setPhase("credentials");
-                setError(null);
-              }}
+              onSwitchToSignIn={(address) => openPhase("credentials", address)}
+              onForgotPassword={(address) => openPhase("forgot", address)}
             />
           }
+        />
+      ) : phase === "forgot" ? (
+        <ForgotPasswordForm
+          email={email}
+          onEmailChange={setEmail}
+          onBack={handleBack}
+          onBackToSignIn={() => openPhase("credentials")}
         />
       ) : (
         <AuthScreen
@@ -294,6 +310,11 @@ export default function LoginScreen() {
             onPress={handleEmailLogin}
             loading={loading}
             disabled={loading}
+          />
+          <BlockButton
+            variant="quiet"
+            title={t("forgotCta")}
+            onPress={() => openPhase("forgot")}
           />
           <BlockButton
             variant="quiet"

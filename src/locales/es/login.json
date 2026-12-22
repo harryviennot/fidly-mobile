@@ -25,8 +25,9 @@
     "networkError": "Error de red. Comprueba tu conexión.",
     "providerUnavailable": "Este método de acceso no está disponible ahora mismo. Inicia sesión con tu email.",
     "generic": "Algo ha ido mal. Inténtalo de nuevo.",
-    "emailExists": "Ya hay una cuenta con este email. Inicia sesión.",
-    "otpInvalid": "Ese código es incorrecto o ha caducado. Inténtalo de nuevo o pide uno nuevo."
+    "emailExists": "Ya hay una cuenta con este email.",
+    "otpInvalid": "Ese código es incorrecto o ha caducado. Inténtalo de nuevo o pide uno nuevo.",
+    "invalidEmail": "Introduce un email válido."
   },
   "signup": {
     "title": "Crea tu cuenta",
@@ -40,7 +41,8 @@
     "ruleUpper": "mayúscula",
     "ruleDigit": "número",
     "ruleSymbol": "símbolo",
-    "subtitleWithCode": "Hemos guardado tu código. Crea tu cuenta y ya está."
+    "subtitleWithCode": "Hemos guardado tu código. Crea tu cuenta y ya está.",
+    "signInWithEmail": "Iniciar sesión con este email"
   },
   "otp": {
     "title": "Revisa tu email",
@@ -49,5 +51,18 @@
     "resend": "Reenviar el código",
     "resendIn": "Reenviar en {{seconds}}s"
   },
-  "signupCta": "Crear una cuenta"
+  "signupCta": "Crear una cuenta",
+  "forgotCta": "¿Has olvidado tu contraseña?",
+  "forgot": {
+    "title": "Restablece tu contraseña",
+    "subtitle": "Introduce tu email y te enviaremos un enlace para elegir una contraseña nueva.",
+    "send": "Enviar el enlace",
+    "sentTitle": "Revisa tu email",
+    "sentSubtitle": "Si existe una cuenta con {{email}}, hemos enviado un enlace a esa dirección.",
+    "sentSteps": "Ábrelo, elige una contraseña nueva y vuelve aquí para iniciar sesión.",
+    "sentHint": "¿No ves nada? Mira también en el correo no deseado.",
+    "backToSignIn": "Volver a iniciar sesión",
+    "resend": "Reenviar el enlace",
+    "resendIn": "Reenviar en {{seconds}}s"
+  }
 }

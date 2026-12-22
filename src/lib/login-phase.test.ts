@@ -21,6 +21,10 @@ describe("initialAuthPhase", () => {
     expect(initialAuthPhase("SIGNUP")).toBe("choose");
   });
 
+  test("never opens the password reset step from a URL", () => {
+    expect(initialAuthPhase("forgot")).toBe("choose");
+  });
+
   test("accepts the credentials form directly too", () => {
     expect(initialAuthPhase("credentials")).toBe("credentials");
   });
@@ -38,6 +42,16 @@ describe("backFromPhase", () => {
     expect(backFromPhase({ phase: "signup", seeded: false })).toBe("choose");
     expect(backFromPhase({ phase: "credentials", seeded: false })).toBe("choose");
   });
+
+  test.each([true, false])(
+    "THE RESET STEP GOES BACK TO SIGN-IN, SEEDED OR NOT (seeded: %p)",
+    (seeded) => {
+      // Someone who forgot their password is in the middle of signing in:
+      // leaving the screen (or dropping to the chooser) would lose the email
+      // they typed and the join code the screen is holding for them.
+      expect(backFromPhase({ phase: "forgot", seeded })).toBe("credentials");
+    },
+  );
 
   test("the chooser itself always leaves the screen", () => {
     expect(backFromPhase({ phase: "choose", seeded: false })).toBe("leave");

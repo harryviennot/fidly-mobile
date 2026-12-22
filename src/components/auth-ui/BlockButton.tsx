@@ -207,6 +207,8 @@ const styles = StyleSheet.create({
   quietCopy: {
     flex: 0,
     flexShrink: 1,
+    // react-native-web turns `flex: 0` into a 0% basis; size to the text on every platform.
+    flexBasis: "auto",
   },
   title: {
     ...type.action,

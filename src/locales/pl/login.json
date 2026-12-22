@@ -25,8 +25,9 @@
     "networkError": "Błąd sieci. Sprawdź połączenie.",
     "providerUnavailable": "Ta metoda logowania jest teraz niedostępna. Zaloguj się przez e-mail.",
     "generic": "Coś poszło nie tak. Spróbuj ponownie.",
-    "emailExists": "Konto z tym adresem już istnieje. Zaloguj się.",
-    "otpInvalid": "Ten kod jest nieprawidłowy lub stracił ważność. Spróbuj ponownie lub poproś o nowy."
+    "emailExists": "Konto z tym adresem już istnieje.",
+    "otpInvalid": "Ten kod jest nieprawidłowy lub stracił ważność. Spróbuj ponownie lub poproś o nowy.",
+    "invalidEmail": "Wpisz poprawny adres e-mail."
   },
   "signup": {
     "title": "Załóż konto",
@@ -40,7 +41,8 @@
     "ruleUpper": "wielka litera",
     "ruleDigit": "cyfra",
     "ruleSymbol": "symbol",
-    "subtitleWithCode": "Zachowaliśmy Twój kod. Załóż konto i gotowe."
+    "subtitleWithCode": "Zachowaliśmy Twój kod. Załóż konto i gotowe.",
+    "signInWithEmail": "Zaloguj się tym adresem e-mail"
   },
   "otp": {
     "title": "Sprawdź swoją pocztę",
@@ -49,5 +51,18 @@
     "resend": "Wyślij kod ponownie",
     "resendIn": "Ponowne wysłanie za {{seconds}}s"
   },
-  "signupCta": "Załóż konto"
+  "signupCta": "Załóż konto",
+  "forgotCta": "Nie pamiętasz hasła?",
+  "forgot": {
+    "title": "Zresetuj hasło",
+    "subtitle": "Wpisz swój e-mail, a wyślemy ci link do ustawienia nowego hasła.",
+    "send": "Wyślij link",
+    "sentTitle": "Sprawdź swoją pocztę",
+    "sentSubtitle": "Jeśli istnieje konto dla adresu {{email}}, wysłaliśmy na niego link.",
+    "sentSteps": "Otwórz go, ustaw nowe hasło i wróć tutaj, żeby się zalogować.",
+    "sentHint": "Nic nie przyszło? Zajrzyj do folderu ze spamem.",
+    "backToSignIn": "Wróć do logowania",
+    "resend": "Wyślij ponownie",
+    "resendIn": "Ponowne wysłanie za {{seconds}}s"
+  }
 }

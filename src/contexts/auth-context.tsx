@@ -22,6 +22,7 @@ import { writeLastLogin } from "@/lib/last-login";
 import { clearPendingJoinCode } from "@/lib/pending-join-code";
 import { loadOptionalModule } from "@/lib/optional-native";
 import { signUpMetadata } from "@/lib/sign-up-metadata";
+import { buildPasswordResetUrl } from "@/lib/auth/password-reset";
 import i18n from "@/locales/i18n";
 
 export type OAuthProvider = "apple" | "google";
@@ -139,6 +140,9 @@ interface AuthContextType {
     token: string
   ) => Promise<{ error: AuthError | null }>;
   resendSignupOtp: (email: string) => Promise<{ error: AuthError | null }>;
+  /** Email a password reset link. Supabase answers success whether or not the
+   *  address has an account, so a success says nothing about whether it does. */
+  resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
   signInWithProvider: (
     provider: OAuthProvider
   ) => Promise<{
@@ -272,6 +276,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resendSignupOtp = useCallback(async (email: string) => {
     const { error } = await supabase.auth.resend({ type: "signup", email });
+    return { error };
+  }, []);
+
+  const resetPassword = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: buildPasswordResetUrl(i18n.language),
+    });
     return { error };
   }, []);
 
@@ -471,7 +482,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider
       value={{ user, session, loading, signIn, signUp, verifySignupOtp,
-                resendSignupOtp, signInWithProvider, signOut }}
+                resendSignupOtp, resetPassword, signInWithProvider, signOut }}
     >
       {children}
     </AuthContext.Provider>

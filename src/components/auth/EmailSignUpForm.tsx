@@ -17,7 +17,10 @@ type Step = "details" | "code";
 
 interface EmailSignUpFormProps {
   onSuccess: () => void;
-  onSwitchToSignIn: () => void;
+  /** Go to the sign-in form, with the address typed here when there is one. */
+  onSwitchToSignIn: (email?: string) => void;
+  /** Go to the password reset step with the address typed here. */
+  onForgotPassword: (email: string) => void;
   /**
    * They arrived from the join flow with a code already handed over. Changes
    * one line: telling someone to enter a code afterwards, when we are holding
@@ -39,7 +42,12 @@ const RESEND_COOLDOWN_SECONDS = 60;
  * The password rules mirror the dashboard's rather than inventing a looser set,
  * so an employee cannot pick a password here that the project would reject.
  */
-export function EmailSignUpForm({ onSuccess, onSwitchToSignIn, codeParked }: EmailSignUpFormProps) {
+export function EmailSignUpForm({
+  onSuccess,
+  onSwitchToSignIn,
+  onForgotPassword,
+  codeParked,
+}: EmailSignUpFormProps) {
   const { t } = useTranslation("login");
   const { signUp, verifySignupOtp, resendSignupOtp } = useAuth();
 
@@ -50,6 +58,7 @@ export function EmailSignUpForm({ onSuccess, onSwitchToSignIn, codeParked }: Ema
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
   const checks = useMemo(
@@ -74,9 +83,10 @@ export function EmailSignUpForm({ onSuccess, onSwitchToSignIn, codeParked }: Ema
   const handleCreate = useCallback(async () => {
     if (!canSubmit) return;
     setError(null);
+    setAlreadyRegistered(false);
     setLoading(true);
     try {
-      const { error: signUpError, alreadyRegistered } = await signUp(
+      const { error: signUpError, alreadyRegistered: exists } = await signUp(
         email.trim(),
         password,
         name.trim()
@@ -87,11 +97,13 @@ export function EmailSignUpForm({ onSuccess, onSwitchToSignIn, codeParked }: Ema
         return;
       }
 
-      if (alreadyRegistered) {
+      if (exists) {
         // Supabase deliberately does not error on a duplicate address, so this
-        // is the only place we can catch it. Send them to sign in instead of
-        // waiting for a code that will never arrive.
+        // is the only place we can catch it. The actions below swap to signing
+        // in or resetting the password instead of waiting for a code that will
+        // never arrive.
         setError(t("errors.emailExists"));
+        setAlreadyRegistered(true);
         return;
       }
 
@@ -184,12 +196,6 @@ export function EmailSignUpForm({ onSuccess, onSwitchToSignIn, codeParked }: Ema
         </Text>
       </View>
 
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : null}
-
       <AuthTextField
         label={t("signup.name")}
         placeholder={t("signup.namePlaceholder")}
@@ -204,7 +210,14 @@ export function EmailSignUpForm({ onSuccess, onSwitchToSignIn, codeParked }: Ema
         label={t("email")}
         placeholder={t("emailPlaceholder")}
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(value) => {
+          setEmail(value);
+          // A different address may well be new: bring the sign-up button back.
+          if (alreadyRegistered) {
+            setAlreadyRegistered(false);
+            setError(null);
+          }
+        }}
         autoCapitalize="none"
         keyboardType="email-address"
         autoComplete="email"
@@ -245,19 +258,41 @@ export function EmailSignUpForm({ onSuccess, onSwitchToSignIn, codeParked }: Ema
         </View>
       </View>
 
-      <BlockButton
-        variant="primary"
-        title={t("signup.createAccount")}
-        onPress={handleCreate}
-        loading={loading}
-        disabled={loading || !canSubmit}
-      />
+      {error ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      ) : null}
 
-      <BlockButton
-        variant="quiet"
-        title={t("signup.haveAccount")}
-        onPress={onSwitchToSignIn}
-      />
+      {alreadyRegistered ? (
+        <>
+          <BlockButton
+            variant="primary"
+            title={t("signup.signInWithEmail")}
+            onPress={() => onSwitchToSignIn(email.trim())}
+          />
+          <BlockButton
+            variant="quiet"
+            title={t("forgotCta")}
+            onPress={() => onForgotPassword(email.trim())}
+          />
+        </>
+      ) : (
+        <>
+          <BlockButton
+            variant="primary"
+            title={t("signup.createAccount")}
+            onPress={handleCreate}
+            loading={loading}
+            disabled={loading || !canSubmit}
+          />
+          <BlockButton
+            variant="quiet"
+            title={t("signup.haveAccount")}
+            onPress={() => onSwitchToSignIn(email.trim())}
+          />
+        </>
+      )}
     </View>
   );
 }
